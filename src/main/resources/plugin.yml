@@ -1,0 +1,17 @@
+name: Grapple
+version: "${version}"
+main: io.terslenk.grapple.GrapplePlugin
+api-version: "1.21.4"
+author: Terslenk
+description: Physics-based grappling hook with curved BlockDisplay ropes and pendulum swinging.
+
+commands:
+  grapple:
+    description: Give yourself a grappling hook or reload the configuration.
+    usage: /grapple [reload]
+    permission: grapple.admin
+
+permissions:
+  grapple.admin:
+    description: Allows spawning the grappling hook item and reloading the config.
+    default: op

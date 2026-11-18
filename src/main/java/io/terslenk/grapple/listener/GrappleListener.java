@@ -1,0 +1,114 @@
+package io.terslenk.grapple.listener;
+
+import io.terslenk.grapple.hook.HookLauncher;
+import io.terslenk.grapple.hook.HookManager;
+import io.terslenk.grapple.item.GrappleItem;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * Translates Bukkit events into grapple actions. Contains no game logic of its own.
+ *
+ * <table>
+ *   <caption>Controls (main hand only)</caption>
+ *   <tr><td>Right-click, not attached</td><td>fire hook</td></tr>
+ *   <tr><td>Right-click, attached</td><td>reel in</td></tr>
+ *   <tr><td>Left-click or start sneaking</td><td>cut rope</td></tr>
+ * </table>
+ */
+public final class GrappleListener implements Listener {
+
+    private final GrappleItem item;
+    private final HookLauncher launcher;
+    private final HookManager hooks;
+
+    public GrappleListener(GrappleItem item, HookLauncher launcher, HookManager hooks) {
+        this.item = item;
+        this.launcher = launcher;
+        this.hooks = hooks;
+    }
+
+    @EventHandler
+    public void onInteract(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        ItemStack held = e.getItem();
+        if (!item.isGrappleItem(held)) {
+            return;
+        }
+        Player p = e.getPlayer();
+        switch (e.getAction()) {
+            case RIGHT_CLICK_AIR, RIGHT_CLICK_BLOCK -> {
+                e.setCancelled(true); // don't place the tripwire hook / use the block
+                if (hooks.isHooked(p)) {
+                    hooks.reel(p);
+                } else {
+                    launcher.fire(p, held.getType());
+                }
+            }
+            case LEFT_CLICK_AIR, LEFT_CLICK_BLOCK -> {
+                e.setCancelled(true);
+                cutRope(p);
+            }
+            default -> { }
+        }
+    }
+
+    @EventHandler
+    public void onHit(ProjectileHitEvent e) {
+        if (launcher.isHookProjectile(e.getEntity())) {
+            launcher.onHookHit((AbstractArrow) e.getEntity(), e.getHitBlock());
+        }
+    }
+
+    /** Grappling hooks can't be used as crafting ingredients (e.g. tripwire hooks in recipes). */
+    @EventHandler
+    public void onCraft(PrepareItemCraftEvent e) {
+        for (ItemStack ingredient : e.getInventory().getMatrix()) {
+            if (item.isGrappleItem(ingredient)) {
+                e.getInventory().setResult(null);
+                return;
+            }
+        }
+    }
+
+    @EventHandler
+    public void onSneak(PlayerToggleSneakEvent e) {
+        if (e.isSneaking()) {
+            cutRope(e.getPlayer());
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        cutRope(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent e) {
+        cutRope(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent e) {
+        cutRope(e.getPlayer());
+    }
+
+    /** Ends both phases: discards a hook in flight and releases an attached rope. */
+    private void cutRope(Player p) {
+        launcher.cancel(p);
+        hooks.release(p);
+    }
+}

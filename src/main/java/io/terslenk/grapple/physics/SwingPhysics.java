@@ -1,0 +1,201 @@
+package io.terslenk.grapple.physics;
+
+import io.terslenk.grapple.config.GrappleSettings;
+import org.bukkit.util.Vector;
+
+/**
+ * The grappling hook's movement model. Pure math with no server access, so it is unit-tested
+ * directly (see {@code SwingPhysicsTest}).
+ *
+ * <p>The rope is modelled as a one-sided spring: while the player is closer to the anchor than
+ * {@link SwingState#ropeLength} the rope is slack and only gravity/steering/drag act. Once they
+ * move past it, outward velocity is mostly cancelled and a spring force pulls them back in. That
+ * converts falling into tangential (pendulum) motion around the anchor.
+ *
+ * <p>Tunables that players are likely to want are in {@link GrappleSettings.Physics}; the
+ * remaining constants are documented here. To make one configurable, move it into the settings
+ * record and read it in {@link GrappleSettings#load}.
+ */
+public final class SwingPhysics {
+
+    // --- Attach / release --------------------------------------------------------------------
+
+    /** The hook won't attach if the anchor is closer than this (blocks). */
+    public static final double MIN_ATTACH_DISTANCE = 1.0;
+    /** Fraction of the player's existing momentum kept on attach. */
+    public static final double ATTACH_MOMENTUM_KEPT = 0.6;
+    /** Small upward kick on attach so the player leaves the ground. */
+    public static final double ATTACH_LIFT = 0.12;
+    /** Initial rope length as a fraction of the attach distance; slightly short so the rope starts taut. */
+    public static final double INITIAL_ROPE_FACTOR = 0.95;
+    /** Releasing faster than this (squared blocks/tick) gives a small upward "hop". */
+    public static final double RELEASE_HOP_MIN_SPEED_SQ = 0.25;
+    public static final double RELEASE_HOP = 0.12;
+
+    // --- Per-tick step -----------------------------------------------------------------------
+
+    /** The hook auto-releases once the player is this close to the anchor. */
+    public static final double DETACH_DISTANCE = 1.8;
+    /**
+     * Weight of the server's previous velocity vs. the client's observed movement. Blending the
+     * two keeps the swing responsive to collisions without fighting client-side movement.
+     */
+    public static final double SERVER_VELOCITY_WEIGHT = 0.5;
+
+    /** Camera steering is disabled closer than this to the anchor... */
+    public static final double STEER_MIN_DISTANCE = 5.0;
+    /** ...and ramps up linearly to full strength over this many further blocks. */
+    public static final double STEER_RAMP_DISTANCE = 15.0;
+    /** No steering when looking almost straight at the anchor (dot product of look and rope direction). */
+    public static final double STEER_MAX_ALIGNMENT = 0.95;
+
+    /** How long one reel click keeps reeling. */
+    public static final int REEL_DURATION_TICKS = 6;
+    /** While reeling, the rope is set this much shorter than the current distance. */
+    public static final double REEL_SLACK = 0.45;
+    /** Fraction of sideways velocity removed per reeling tick, so reeling pulls straight in. */
+    public static final double REEL_SIDE_DAMPING = 0.18;
+
+    /**
+     * When the player swings upward with this much slack, the rope slowly shortens to follow them,
+     * which keeps arcs tight instead of letting the player free-fall back to the full length.
+     */
+    public static final double AUTO_SHORTEN_SLACK = 1.5;
+    public static final double AUTO_SHORTEN_MIN_RISE = 0.05;
+    /** Fraction of the gap between rope length and distance closed per tick. */
+    public static final double AUTO_SHORTEN_RATE = 0.02;
+
+    /** Fraction of outward (away from anchor) velocity cancelled when the rope is taut. */
+    public static final double TAUT_OUTWARD_CANCEL = 0.85;
+    /** Maximum spring impulse per tick, so huge stretches don't fling the player. */
+    public static final double MAX_SPRING_IMPULSE = 0.28;
+
+    /** Within this distance of the anchor, sideways motion is damped to stop orbiting. */
+    public static final double CLOSE_RANGE_DISTANCE = 6.0;
+    public static final double CLOSE_RANGE_SIDE_DAMPING = 0.15;
+
+    private SwingPhysics() {}
+
+    /**
+     * Result of one physics tick.
+     *
+     * @param velocity the velocity to apply to the player
+     * @param distance distance from the player to the anchor
+     * @param reeling  whether the player was reeling this tick
+     * @param taut     whether the rope is stretched (the player is past the rope length)
+     */
+    public record Step(Vector velocity, double distance, boolean reeling, boolean taut) {}
+
+    /**
+     * Computes the velocity right after the hook attaches.
+     *
+     * @param position        player bounding-box centre
+     * @param anchor          hook position
+     * @param currentVelocity the player's velocity before attaching
+     */
+    public static Vector attachVelocity(Vector position, Vector anchor, Vector currentVelocity,
+                                        GrappleSettings settings) {
+        Vector dir = anchor.clone().subtract(position).normalize();
+        Vector v = currentVelocity.clone()
+                .multiply(ATTACH_MOMENTUM_KEPT)
+                .add(dir.multiply(settings.physics().attachBoost()))
+                .add(new Vector(0.0, ATTACH_LIFT, 0.0));
+        clampSpeed(v, settings.hook().maxSpeed());
+        return v;
+    }
+
+    /** Initial rope length for an attach at {@code distance}. */
+    public static double initialRopeLength(double distance, GrappleSettings settings) {
+        return Math.max(settings.hook().minRope(), distance * INITIAL_ROPE_FACTOR);
+    }
+
+    /**
+     * Advances the swing by one tick and updates {@code s} in place.
+     *
+     * @param s        the state to advance
+     * @param position the player's current bounding-box centre
+     * @param look     the player's (unit) look direction
+     * @return the step result, or {@code null} if the player reached the anchor and the hook should release
+     */
+    public static Step step(SwingState s, Vector position, Vector look, GrappleSettings settings) {
+        GrappleSettings.Physics phys = settings.physics();
+        GrappleSettings.Hook hook = settings.hook();
+
+        // How the client actually moved since last tick (includes collisions, player input, etc).
+        Vector clientVelocity = position.clone().subtract(s.lastPosition);
+        s.lastPosition = position.clone();
+
+        Vector toAnchor = s.anchor.clone().subtract(position);
+        double dist = toAnchor.length();
+        if (dist < DETACH_DISTANCE) {
+            return null;
+        }
+        Vector dir = toAnchor.multiply(1.0 / dist); // unit vector toward the anchor
+        s.ticks++;
+
+        Vector vel = s.velocity.clone().multiply(SERVER_VELOCITY_WEIGHT)
+                .add(clientVelocity.multiply(1.0 - SERVER_VELOCITY_WEIGHT));
+        vel.setY(vel.getY() - phys.gravity());
+
+        applySteering(vel, look, dir, dist, phys.steerForce());
+
+        boolean reeling = s.isReeling();
+        if (reeling) {
+            s.reelTicks--;
+            s.ropeLength = Math.max(hook.minRope(), dist - REEL_SLACK);
+            vel.add(dir.clone().multiply(phys.pullSpeed()));
+            dampSideways(vel, dir, REEL_SIDE_DAMPING);
+        } else if (dist < s.ropeLength - AUTO_SHORTEN_SLACK && vel.getY() > AUTO_SHORTEN_MIN_RISE) {
+            s.ropeLength = Math.max(hook.minRope(),
+                    s.ropeLength * (1.0 - AUTO_SHORTEN_RATE) + dist * AUTO_SHORTEN_RATE);
+        }
+
+        boolean taut = dist > s.ropeLength;
+        if (taut) {
+            double stretch = dist - s.ropeLength;
+            double radialVelocity = vel.dot(dir); // negative = moving away from the anchor
+            if (radialVelocity < 0.0) {
+                vel.subtract(dir.clone().multiply(radialVelocity * TAUT_OUTWARD_CANCEL));
+            }
+            vel.add(dir.clone().multiply(Math.min(MAX_SPRING_IMPULSE, stretch * phys.spring())));
+        }
+
+        if (dist < CLOSE_RANGE_DISTANCE) {
+            dampSideways(vel, dir, CLOSE_RANGE_SIDE_DAMPING);
+        }
+
+        vel.multiply(phys.drag());
+        clampSpeed(vel, hook.maxSpeed());
+        s.velocity = vel.clone();
+        return new Step(vel, dist, reeling, taut);
+    }
+
+    /** Pushes velocity toward where the player is looking, perpendicular to the rope. */
+    private static void applySteering(Vector vel, Vector look, Vector dir, double dist, double steerForce) {
+        double alignment = look.dot(dir);
+        if (dist <= STEER_MIN_DISTANCE || alignment >= STEER_MAX_ALIGNMENT) {
+            return;
+        }
+        // Component of the look direction perpendicular to the rope.
+        Vector tangent = look.clone().subtract(dir.clone().multiply(alignment));
+        if (tangent.lengthSquared() > 1.0E-4) {
+            double scale = Math.min(1.0, (dist - STEER_MIN_DISTANCE) / STEER_RAMP_DISTANCE);
+            vel.add(tangent.normalize().multiply(steerForce * scale));
+        }
+    }
+
+    /** Removes {@code fraction} of the velocity component perpendicular to {@code dir}. */
+    private static void dampSideways(Vector vel, Vector dir, double fraction) {
+        Vector radial = dir.clone().multiply(vel.dot(dir));
+        Vector side = vel.clone().subtract(radial);
+        vel.subtract(side.multiply(fraction));
+    }
+
+    /** Scales {@code v} down in place so its length is at most {@code maxSpeed}. */
+    public static void clampSpeed(Vector v, double maxSpeed) {
+        double sq = v.lengthSquared();
+        if (sq > maxSpeed * maxSpeed) {
+            v.multiply(maxSpeed / Math.sqrt(sq));
+        }
+    }
+}

@@ -1,0 +1,32 @@
+# Grapple configuration. Apply changes in-game with /grapple reload.
+# Distances are in blocks; speeds are in blocks per tick (multiply by 20 for blocks/second).
+
+# The grappling hook item handed out by /grapple.
+item:
+  material: TRIPWIRE_HOOK
+  name: "Grappling Hook"
+  model: ""              # 1.21.4+ item model key, e.g. "myserver:grappling_hook" (empty = vanilla look)
+  custom-model-data: 0   # Legacy numeric custom model data (0 = disabled)
+
+# Launching and rope limits.
+arrow-speed: 4.0       # Speed of the hook projectile.
+max-range: 56.0        # The hook is discarded once it flies this far; also the longest attachable rope.
+min-rope: 2.5          # Reeling and auto-shortening never make the rope shorter than this.
+max-speed: 1.35        # Hard cap on player speed while attached.
+cooldown-ticks: 10     # Item cooldown after firing (20 ticks = 1 second, 0 = none).
+
+# Physics tuning (careful increasing steer or spring too much).
+physics:
+  attach-boost: 0.45   # Impulse toward the anchor when the hook lands.
+  pull-speed: 0.065    # Pull toward the anchor per tick while reeling.
+  gravity: 0.055       # Downward acceleration per tick while attached.
+  steer-force: 0.025   # How strongly looking around bends the swing arc.
+  spring: 0.18         # How hard a stretched rope snaps the player back in.
+  drag: 0.975          # Velocity multiplier per tick (1.0 = no air drag).
+
+# Visuals & HUD.
+visuals:
+  rope-material: STRIPPED_ACACIA_WOOD  # Any block material.
+  segments: 14         # BlockDisplay entities per rope (2-40). More = smoother curve, more entities.
+  thickness: 0.07      # Rope thickness in blocks.
+  show-hud: true       # Show state / speed / length on the action bar while attached.

@@ -1,0 +1,125 @@
+package io.terslenk.grapple.hook;
+
+import io.terslenk.grapple.config.GrappleSettings;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+/**
+ * Handles the <em>in-flight</em> phase: firing the hook projectile, discarding it when it flies
+ * out of range, and handing a block hit to {@link HookManager#attach}.
+ *
+ * <p>The projectile is a vanilla arrow with gravity disabled and pickup disallowed, tagged with
+ * {@code grapple:grapple_arrow} so hits can be recognised. At most one hook per player is in
+ * flight at a time.
+ */
+public final class HookLauncher {
+
+    private final Plugin plugin;
+    private final Supplier<GrappleSettings> settings;
+    private final HookManager hooks;
+    private final NamespacedKey arrowKey;
+    private final Map<UUID, Arrow> inFlight = new HashMap<>();
+
+    public HookLauncher(Plugin plugin, Supplier<GrappleSettings> settings, HookManager hooks) {
+        this.plugin = plugin;
+        this.settings = settings;
+        this.hooks = hooks;
+        this.arrowKey = new NamespacedKey(plugin, "grapple_arrow");
+    }
+
+    /**
+     * Fires a new hook, cutting any existing rope. Ignored while the item is on cooldown or the
+     * previous hook is still flying.
+     *
+     * @param itemType material of the held item; the cooldown is applied to it
+     */
+    public void fire(Player p, Material itemType) {
+        if (p.hasCooldown(itemType) || isFlying(inFlight.get(p.getUniqueId()))) {
+            return;
+        }
+        cancel(p);
+        hooks.release(p);
+
+        GrappleSettings.Hook cfg = settings.get().hook();
+        if (cfg.cooldownTicks() > 0) {
+            p.setCooldown(itemType, cfg.cooldownTicks());
+        }
+
+        Location origin = p.getEyeLocation();
+        Arrow arrow = p.launchProjectile(Arrow.class, origin.getDirection().multiply(cfg.arrowSpeed()));
+        arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+        arrow.setCritical(false);
+        arrow.setGravity(false);
+        arrow.getPersistentDataContainer().set(arrowKey, PersistentDataType.BYTE, (byte) 1);
+        inFlight.put(p.getUniqueId(), arrow);
+        GrappleEffects.launch(p);
+
+        // Discard the hook once it flies past max range. The task ends itself when the arrow
+        // lands or disappears for any other reason.
+        double maxDistSq = cfg.maxRange() * cfg.maxRange();
+        UUID id = p.getUniqueId();
+        plugin.getServer().getScheduler().runTaskTimer(plugin, task -> {
+            if (!isFlying(arrow)) {
+                inFlight.remove(id, arrow);
+                task.cancel();
+            } else if (!arrow.getWorld().equals(origin.getWorld())
+                    || arrow.getLocation().distanceSquared(origin) > maxDistSq) {
+                arrow.remove();
+                inFlight.remove(id, arrow);
+                task.cancel();
+            }
+        }, 1L, 1L);
+    }
+
+    /** True if {@code e} is a hook projectile fired by this plugin. */
+    public boolean isHookProjectile(Entity e) {
+        return e instanceof AbstractArrow
+                && e.getPersistentDataContainer().has(arrowKey, PersistentDataType.BYTE);
+    }
+
+    /**
+     * Called when a hook projectile hits something. Block hits attach the rope; entity hits just
+     * discard the hook. The projectile is always removed.
+     *
+     * @param hitBlock the block that was hit, or null if an entity was hit
+     */
+    public void onHookHit(AbstractArrow arrow, Block hitBlock) {
+        if (arrow.getShooter() instanceof Player p) {
+            inFlight.remove(p.getUniqueId(), arrow);
+            if (hitBlock != null) {
+                hooks.attach(p, arrow.getLocation().toVector());
+            }
+        }
+        arrow.remove();
+    }
+
+    /** Removes the player's in-flight hook, if any. */
+    public void cancel(Player p) {
+        Arrow old = inFlight.remove(p.getUniqueId());
+        if (old != null && old.isValid()) {
+            old.remove();
+        }
+    }
+
+    /** Removes every in-flight hook. Used on plugin shutdown. */
+    public void cancelAll() {
+        inFlight.values().forEach(Entity::remove);
+        inFlight.clear();
+    }
+
+    private static boolean isFlying(Arrow a) {
+        return a != null && a.isValid() && !a.isDead() && !a.isInBlock();
+    }
+}
