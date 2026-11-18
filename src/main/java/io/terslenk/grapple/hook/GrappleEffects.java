@@ -44,6 +44,11 @@ final class GrappleEffects {
         p.playSound(p.getLocation(), Sound.BLOCK_DISPENSER_DISPENSE, 0.15f, 1.2f);
     }
 
+    /** Tried to reel in (or fire) without enough energy. Heard only by the player. */
+    static void outOfEnergy(Player p) {
+        p.playSound(p.getLocation(), Sound.BLOCK_DISPENSER_FAIL, 0.6f, 1.2f);
+    }
+
     /** Speed trail behind a fast-moving player; called every other tick. */
     static void trail(Location at) {
         at.getWorld().spawnParticle(Particle.CLOUD, at, 1, 0.2, 0.2, 0.2, 0.01);

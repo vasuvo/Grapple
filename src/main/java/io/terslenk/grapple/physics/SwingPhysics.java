@@ -34,8 +34,13 @@ public final class SwingPhysics {
 
     // --- Per-tick step -----------------------------------------------------------------------
 
-    /** The hook auto-releases once the player is this close to the anchor. */
+    /** The hook auto-releases once the player is this close to the anchor (if the player has auto-release on). */
     public static final double DETACH_DISTANCE = 1.8;
+    /**
+     * Below this distance the direction to the anchor is numerically meaningless, so rope forces
+     * are skipped for the tick. Only reachable with auto-release off.
+     */
+    public static final double DEGENERATE_DISTANCE = 0.05;
     /**
      * Weight of the server's previous velocity vs. the client's observed movement. Blending the
      * two keeps the swing responsive to collisions without fighting client-side movement.
@@ -82,6 +87,14 @@ public final class SwingPhysics {
     public static final double CLOSE_RANGE_SIDE_DAMPING = 0.15;
 
     private SwingPhysics() {}
+
+    /**
+     * Per-tick player input and preferences that affect the physics.
+     *
+     * @param reelOut     whether the player wants to pay out rope (is sneaking)
+     * @param autoRelease whether to release automatically on reaching the anchor
+     */
+    public record Input(boolean reelOut, boolean autoRelease) {}
 
     /** What the winch did this tick. */
     public enum ReelMode {
@@ -135,10 +148,11 @@ public final class SwingPhysics {
      * @param s        the state to advance
      * @param position the player's current bounding-box centre
      * @param look     the player's (unit) look direction
-     * @param reelOut  whether the player wants to pay out rope (is sneaking)
-     * @return the step result, or {@code null} if the player reached the anchor and the hook should release
+     * @param input    this tick's player input
+     * @return the step result, or {@code null} if the player reached the anchor with auto-release
+     *         on and the hook should release
      */
-    public static Step step(SwingState s, Vector position, Vector look, boolean reelOut,
+    public static Step step(SwingState s, Vector position, Vector look, Input input,
                             GrappleSettings settings) {
         GrappleSettings.Physics phys = settings.physics();
         GrappleSettings.Hook hook = settings.hook();
@@ -149,10 +163,12 @@ public final class SwingPhysics {
 
         Vector toAnchor = s.anchor.clone().subtract(position);
         double dist = toAnchor.length();
-        if (dist < DETACH_DISTANCE) {
+        if (dist < DETACH_DISTANCE && input.autoRelease()) {
             return null;
         }
-        Vector dir = toAnchor.multiply(1.0 / dist); // unit vector toward the anchor
+        // Unit vector toward the anchor. When (with auto-release off) the player is practically
+        // on top of the anchor there is no meaningful direction; pick "up" so the maths stays finite.
+        Vector dir = dist < DEGENERATE_DISTANCE ? new Vector(0, 1, 0) : toAnchor.multiply(1.0 / dist);
         s.ticks++;
 
         Vector vel = s.velocity.clone().multiply(SERVER_VELOCITY_WEIGHT)
@@ -161,7 +177,7 @@ public final class SwingPhysics {
 
         applySteering(vel, look, dir, dist, phys.steerForce());
 
-        ReelMode reel = s.isReelingIn() ? ReelMode.IN : reelOut ? ReelMode.OUT : ReelMode.NONE;
+        ReelMode reel = s.isReelingIn() ? ReelMode.IN : input.reelOut() ? ReelMode.OUT : ReelMode.NONE;
         switch (reel) {
             case IN -> {
                 s.reelTicks--;

@@ -1,10 +1,13 @@
 package io.terslenk.grapple.hook;
 
 import io.terslenk.grapple.config.GrappleSettings;
+import io.terslenk.grapple.energy.EnergyManager;
 import io.terslenk.grapple.physics.SwingPhysics;
 import io.terslenk.grapple.physics.SwingState;
 import io.terslenk.grapple.render.RopeCurve;
 import io.terslenk.grapple.render.RopeRenderer;
+import io.terslenk.grapple.settings.PlayerSettings;
+import io.terslenk.grapple.settings.Toggle;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,18 +28,26 @@ import org.bukkit.util.Vector;
  *   tickAll() -> every server tick: physics step, velocity applied, rope redrawn, HUD updated
  *   release() -> session removed, rope despawned  (player input, death, quit, world change, ...)
  * </pre>
- * A session also ends by itself when the player reaches the anchor, goes offline, dies, switches
- * to spectator, changes world, or the rope entities are removed externally.
+ * A session also ends by itself when the player reaches the anchor (unless they turned
+ * auto-release off), goes offline, dies, switches to spectator, changes world, or the rope
+ * entities are removed externally.
  *
  * <p>All methods must be called on the main server thread.
  */
 public final class HookManager {
 
+    /** Minimum ticks between "out of energy" sounds, so holding right-click doesn't spam them. */
+    private static final int DENY_SOUND_INTERVAL = 10;
+
     private final Supplier<GrappleSettings> settings;
+    private final EnergyManager energy;
+    private final PlayerSettings prefs;
     private final Map<UUID, GrappleSession> active = new HashMap<>();
 
-    public HookManager(Supplier<GrappleSettings> settings) {
+    public HookManager(Supplier<GrappleSettings> settings, EnergyManager energy, PlayerSettings prefs) {
         this.settings = settings;
+        this.energy = energy;
+        this.prefs = prefs;
     }
 
     public boolean isHooked(Player p) {
@@ -44,13 +55,26 @@ public final class HookManager {
     }
 
     /**
-     * Starts (or extends) reeling in. Called on right-click while attached. Reeling out needs no
-     * call: it happens on every tick the player is sneaking.
+     * Starts (or extends) reeling in. Called on right-click while attached. Refused with a
+     * "fail" click when the player is out of energy; the energy itself is paid per tick in
+     * {@link #tickPlayer}. Reeling out needs no call: it happens on every tick the player is sneaking.
      */
     public void reel(Player p) {
         GrappleSession s = active.get(p.getUniqueId());
-        if (s != null) {
+        if (s == null) {
+            return;
+        }
+        if (energy.canReelIn(p)) {
             s.swing.reelTicks = SwingPhysics.REEL_DURATION_TICKS;
+        } else {
+            denyReel(p, s);
+        }
+    }
+
+    private void denyReel(Player p, GrappleSession s) {
+        if (s.swing.ticks - s.lastDeniedTick >= DENY_SOUND_INTERVAL) {
+            s.lastDeniedTick = s.swing.ticks;
+            GrappleEffects.outOfEnergy(p);
         }
     }
 
@@ -136,12 +160,19 @@ public final class HookManager {
     /** @return false if the session should end. */
     private boolean tickPlayer(Player p, GrappleSession s, GrappleSettings cfg) {
         Vector pos = p.getBoundingBox().getCenter();
+
+        // Reeling in costs energy every tick; running dry stops the reel mid-pull.
+        if (s.swing.isReelingIn() && !energy.payForReelTick(p)) {
+            s.swing.reelTicks = 0;
+            denyReel(p, s);
+        }
+
         // Sneaking is polled every tick (rather than using PlayerToggleSneakEvent) so holding it
         // pays out rope continuously. Geyser forwards Bedrock sneaking as the same Java state.
-        SwingPhysics.Step step = SwingPhysics.step(s.swing, pos, p.getEyeLocation().getDirection(),
-                p.isSneaking(), cfg);
+        SwingPhysics.Input input = new SwingPhysics.Input(p.isSneaking(), prefs.get(p, Toggle.AUTO_RELEASE));
+        SwingPhysics.Step step = SwingPhysics.step(s.swing, pos, p.getEyeLocation().getDirection(), input, cfg);
         if (step == null) {
-            return false; // reached the anchor
+            return false; // reached the anchor with auto-release on
         }
 
         p.setVelocity(step.velocity());
@@ -159,7 +190,8 @@ public final class HookManager {
             GrappleEffects.trail(pos.toLocation(p.getWorld()));
         }
         if (cfg.visuals().showHud()) {
-            GrappleHud.show(p, step, cfg.hook().maxSpeed());
+            double fraction = energy.enabled() ? energy.fraction(p) : Double.NaN;
+            GrappleHud.showAttached(p, step, fraction, cfg.hook().maxSpeed(), cfg.hook().maxRange());
         }
 
         renderRope(p, pos, s.swing, s.rope);

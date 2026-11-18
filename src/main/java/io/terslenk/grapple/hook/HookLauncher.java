@@ -1,6 +1,7 @@
 package io.terslenk.grapple.hook;
 
 import io.terslenk.grapple.config.GrappleSettings;
+import io.terslenk.grapple.energy.EnergyManager;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -29,24 +30,30 @@ public final class HookLauncher {
     private final Plugin plugin;
     private final Supplier<GrappleSettings> settings;
     private final HookManager hooks;
+    private final EnergyManager energy;
     private final NamespacedKey arrowKey;
     private final Map<UUID, Arrow> inFlight = new HashMap<>();
 
-    public HookLauncher(Plugin plugin, Supplier<GrappleSettings> settings, HookManager hooks) {
+    public HookLauncher(Plugin plugin, Supplier<GrappleSettings> settings, HookManager hooks, EnergyManager energy) {
         this.plugin = plugin;
         this.settings = settings;
         this.hooks = hooks;
+        this.energy = energy;
         this.arrowKey = new NamespacedKey(plugin, "grapple_arrow");
     }
 
     /**
      * Fires a new hook, cutting any existing rope. Ignored while the item is on cooldown or the
-     * previous hook is still flying.
+     * previous hook is still flying; refused if the player can't pay {@code energy.fire-cost}.
      *
      * @param held the grappling hook item; the cooldown is applied to its cooldown group
      */
     public void fire(Player p, ItemStack held) {
         if (p.hasCooldown(held) || isFlying(inFlight.get(p.getUniqueId()))) {
+            return;
+        }
+        if (!energy.payForFire(p)) {
+            GrappleEffects.outOfEnergy(p);
             return;
         }
         cancel(p);

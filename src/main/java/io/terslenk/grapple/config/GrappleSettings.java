@@ -20,7 +20,8 @@ import org.bukkit.configuration.ConfigurationSection;
  *       (existing servers keep their old config file, which won't contain the new key).</li>
  * </ol>
  */
-public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals visuals) {
+public record GrappleSettings(Item item, Hook hook, Physics physics, Energy energy, Visuals visuals,
+                              PlayerDefaults playerDefaults) {
 
     /**
      * Settings for the item given by {@code /grapple}. Only affects newly created items; items
@@ -62,6 +63,29 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals vis
     public record Physics(double attachBoost, double pullSpeed, double reelOutSpeed, double gravity,
                           double steerForce, double spring, double drag) {}
 
+    /**
+     * Energy: a per-player resource spent on reeling in (and optionally firing) that regenerates
+     * over time. Swinging and lowering are always free. See {@link io.terslenk.grapple.energy.EnergyPool}.
+     *
+     * @param enabled            false disables the whole system (reeling is free, no energy bar)
+     * @param max                energy capacity; players start full
+     * @param reelInCost         energy per tick of reeling in
+     * @param fireCost           energy per hook fired (0 = free); firing is refused if it can't be paid
+     * @param regenPerTick       energy regained per tick
+     * @param regenDelayTicks    regeneration pauses for this long after energy is spent
+     * @param regenWhileAttached whether energy regenerates while hanging on a rope
+     */
+    public record Energy(boolean enabled, double max, double reelInCost, double fireCost, double regenPerTick,
+                         int regenDelayTicks, boolean regenWhileAttached) {}
+
+    /**
+     * Server-wide defaults for per-player preferences (see {@link io.terslenk.grapple.settings.Toggle}).
+     * Players can override them with {@code /grapple settings}.
+     *
+     * @param autoRelease whether the hook lets go on its own when the player reaches the anchor
+     */
+    public record PlayerDefaults(boolean autoRelease) {}
+
     /** Rope rendering and HUD. */
     public record Visuals(Material ropeMaterial, int segments, float thickness, boolean showHud) {}
 
@@ -97,6 +121,23 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals vis
                 cfg.getDouble("physics.spring", 0.18),
                 cfg.getDouble("physics.drag", 0.975));
 
+        double energyMax = cfg.getDouble("energy.max", 100.0);
+        if (!(energyMax > 0)) {
+            log.warning("energy.max must be positive (was " + energyMax + "); using 100.");
+            energyMax = 100.0;
+        }
+        Energy energy = new Energy(
+                cfg.getBoolean("energy.enabled", true),
+                energyMax,
+                Math.max(0, cfg.getDouble("energy.reel-in-cost", 2.5)),
+                Math.max(0, cfg.getDouble("energy.fire-cost", 0.0)),
+                Math.max(0, cfg.getDouble("energy.regen", 0.4)),
+                Math.max(0, cfg.getInt("energy.regen-delay-ticks", 20)),
+                cfg.getBoolean("energy.regen-while-attached", true));
+
+        PlayerDefaults playerDefaults = new PlayerDefaults(
+                cfg.getBoolean("player-defaults.auto-release", true));
+
         int segments = cfg.getInt("visuals.segments", 14);
         if (segments < MIN_SEGMENTS || segments > MAX_SEGMENTS) {
             log.warning("visuals.segments must be between " + MIN_SEGMENTS + " and " + MAX_SEGMENTS
@@ -109,7 +150,7 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals vis
                 (float) cfg.getDouble("visuals.thickness", 0.07),
                 cfg.getBoolean("visuals.show-hud", true));
 
-        return new GrappleSettings(item, hook, physics, visuals);
+        return new GrappleSettings(item, hook, physics, energy, visuals, playerDefaults);
     }
 
     /**

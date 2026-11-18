@@ -1,5 +1,7 @@
 package io.terslenk.grapple.listener;
 
+import io.terslenk.grapple.energy.EnergyManager;
+import io.terslenk.grapple.hook.HeldItemHud;
 import io.terslenk.grapple.hook.HookLauncher;
 import io.terslenk.grapple.hook.HookManager;
 import io.terslenk.grapple.item.GrappleItem;
@@ -35,11 +37,16 @@ public final class GrappleListener implements Listener {
     private final GrappleItem item;
     private final HookLauncher launcher;
     private final HookManager hooks;
+    private final EnergyManager energy;
+    private final HeldItemHud heldItemHud;
 
-    public GrappleListener(GrappleItem item, HookLauncher launcher, HookManager hooks) {
+    public GrappleListener(GrappleItem item, HookLauncher launcher, HookManager hooks,
+                           EnergyManager energy, HeldItemHud heldItemHud) {
         this.item = item;
         this.launcher = launcher;
         this.hooks = hooks;
+        this.energy = energy;
+        this.heldItemHud = heldItemHud;
     }
 
     @EventHandler
@@ -90,6 +97,8 @@ public final class GrappleListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         cutRope(e.getPlayer());
+        energy.unload(e.getPlayer()); // saved to the player's data before it is written to disk
+        heldItemHud.forget(e.getPlayer());
     }
 
     @EventHandler

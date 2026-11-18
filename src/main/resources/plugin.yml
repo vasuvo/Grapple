@@ -7,11 +7,15 @@ description: Physics-based grappling hook with curved BlockDisplay ropes and pen
 
 commands:
   grapple:
-    description: Give yourself a grappling hook or reload the configuration.
-    usage: /grapple [reload]
-    permission: grapple.admin
+    description: Grappling hook settings, items and config reload.
+    usage: /grapple [settings|reload]
 
 permissions:
   grapple.admin:
     description: Allows spawning the grappling hook item and reloading the config.
     default: op
+    children:
+      grapple.settings: true
+  grapple.settings:
+    description: Allows changing your own grapple preferences with /grapple settings.
+    default: true

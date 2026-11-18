@@ -13,6 +13,8 @@ final class GrappleSession {
 
     final SwingState swing;
     final RopeRenderer rope;
+    /** {@link SwingState#ticks} when the "out of energy" sound last played, to throttle it. */
+    int lastDeniedTick = Integer.MIN_VALUE / 2;
 
     GrappleSession(SwingState swing, RopeRenderer rope) {
         this.swing = swing;

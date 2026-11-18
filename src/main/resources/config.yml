@@ -33,6 +33,22 @@ physics:
   spring: 0.18         # How hard a stretched rope snaps the player back in.
   drag: 0.975          # Velocity multiplier per tick (1.0 = no air drag).
 
+# Energy: reeling in (and optionally firing) costs energy, which regenerates over time.
+# Swinging and lowering are always free. Shown as a green-to-red bar on the action bar.
+energy:
+  enabled: true
+  max: 100.0
+  reel-in-cost: 2.5          # Per tick of reeling in (holding right-click reels continuously).
+                             # 100 / 2.5 = 40 ticks = 2 seconds of reeling from full.
+  fire-cost: 0.0             # Per hook fired. Firing is refused if it can't be paid.
+  regen: 0.4                 # Per tick. 100 / 0.4 = 250 ticks = 12.5 seconds from empty to full.
+  regen-delay-ticks: 20      # Regeneration pauses this long after spending energy.
+  regen-while-attached: true # false = only regenerate while not hanging on a rope.
+
+# Defaults for per-player preferences. Players can override these with /grapple settings.
+player-defaults:
+  auto-release: true   # Let go automatically on reaching the hook (false = stay until left-click).
+
 # Visuals & HUD.
 visuals:
   rope-material: STRIPPED_ACACIA_WOOD  # Any block material.

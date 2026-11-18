@@ -18,9 +18,14 @@ class SwingPhysicsTest {
             new GrappleSettings.Item(Material.IRON_HOE, "Grappling Hook", "", 0, true, GrappleSettings.DEFAULT_LORE),
             new GrappleSettings.Hook(4.0, 56.0, 2.5, 1.35, 10),
             new GrappleSettings.Physics(0.45, 0.065, 0.8, 0.055, 0.025, 0.18, 0.975),
-            new GrappleSettings.Visuals(Material.STRIPPED_ACACIA_WOOD, 14, 0.07f, true));
+            new GrappleSettings.Energy(true, 100.0, 2.5, 0.0, 0.4, 20, true),
+            new GrappleSettings.Visuals(Material.STRIPPED_ACACIA_WOOD, 14, 0.07f, true),
+            new GrappleSettings.PlayerDefaults(true));
 
     static final Vector ANCHOR = new Vector(0, 20, 0);
+    static final SwingPhysics.Input IDLE = new SwingPhysics.Input(false, true);
+    static final SwingPhysics.Input SNEAK = new SwingPhysics.Input(true, true);
+    static final SwingPhysics.Input STAY_HOOKED = new SwingPhysics.Input(false, false);
     /** Looking straight down: aligned enough with nothing to make steering a no-op in most tests. */
     static final Vector LOOK_DOWN = new Vector(0, -1, 0);
 
@@ -32,14 +37,14 @@ class SwingPhysicsTest {
     @Test
     void releasesWhenReachingAnchor() {
         Vector pos = ANCHOR.clone().add(new Vector(0, -1.0, 0));
-        assertNull(SwingPhysics.step(stationary(pos, 5), pos, LOOK_DOWN, false, DEFAULTS));
+        assertNull(SwingPhysics.step(stationary(pos, 5), pos, LOOK_DOWN, IDLE, DEFAULTS));
     }
 
     @Test
     void slackRopeOnlyAppliesGravityAndDrag() {
         Vector pos = new Vector(0, 10, 0); // 10 blocks below anchor, rope 15 -> slack
         SwingState s = stationary(pos, 15);
-        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, false, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, IDLE, DEFAULTS);
 
         assertNotNull(step);
         assertFalse(step.taut());
@@ -53,7 +58,7 @@ class SwingPhysicsTest {
     void tautRopePullsTowardAnchor() {
         Vector pos = new Vector(10, 20, 0); // 10 blocks to the side, rope 8 -> stretched by 2
         SwingState s = stationary(pos, 8);
-        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, false, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, IDLE, DEFAULTS);
 
         assertNotNull(step);
         assertTrue(step.taut());
@@ -66,7 +71,7 @@ class SwingPhysicsTest {
         SwingState s = new SwingState(ANCHOR, 10, pos, new Vector(0.5, 0, 0)); // moving away
         // Client moved the same way, so the blended velocity is still +0.5 X.
         Vector moved = pos.clone().add(new Vector(0.5, 0, 0));
-        SwingPhysics.Step step = SwingPhysics.step(s, moved, LOOK_DOWN, false, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(s, moved, LOOK_DOWN, IDLE, DEFAULTS);
 
         assertNotNull(step);
         assertTrue(step.velocity().getX() < 0.5 * (1 - SwingPhysics.TAUT_OUTWARD_CANCEL) + 1e-9);
@@ -76,7 +81,7 @@ class SwingPhysicsTest {
     void speedIsClampedToMax() {
         Vector pos = new Vector(10, 20, 0);
         SwingState s = new SwingState(ANCHOR, 10, pos, new Vector(0, 0, 5));
-        SwingPhysics.Step step = SwingPhysics.step(s, pos.clone().add(new Vector(0, 0, 5)), LOOK_DOWN, false, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(s, pos.clone().add(new Vector(0, 0, 5)), LOOK_DOWN, IDLE, DEFAULTS);
 
         assertNotNull(step);
         assertTrue(step.velocity().length() <= DEFAULTS.hook().maxSpeed() + 1e-9);
@@ -88,7 +93,7 @@ class SwingPhysicsTest {
         SwingState s = stationary(pos, 10);
         s.reelTicks = SwingPhysics.REEL_DURATION_TICKS;
 
-        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, false, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, IDLE, DEFAULTS);
 
         assertNotNull(step);
         assertEquals(SwingPhysics.ReelMode.IN, step.reel());
@@ -102,7 +107,7 @@ class SwingPhysicsTest {
         Vector pos = new Vector(0, 17.8, 0); // 2.2 from anchor
         SwingState s = stationary(pos, 3);
         s.reelTicks = 1;
-        SwingPhysics.step(s, pos, LOOK_DOWN, false, DEFAULTS);
+        SwingPhysics.step(s, pos, LOOK_DOWN, IDLE, DEFAULTS);
         assertEquals(DEFAULTS.hook().minRope(), s.ropeLength, 1e-9);
     }
 
@@ -110,7 +115,7 @@ class SwingPhysicsTest {
     void steeringPushesPerpendicularToRope() {
         Vector pos = new Vector(0, 0, 0); // 20 below anchor -> full steer strength
         SwingState s = stationary(pos, 30);
-        SwingPhysics.Step step = SwingPhysics.step(s, pos, new Vector(1, 0, 0), false, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(s, pos, new Vector(1, 0, 0), IDLE, DEFAULTS);
 
         assertNotNull(step);
         assertEquals(DEFAULTS.physics().steerForce() * DEFAULTS.physics().drag(), step.velocity().getX(), 1e-9);
@@ -144,7 +149,7 @@ class SwingPhysicsTest {
     static Vector simulateHang(SwingState s, Vector start, int ticks, boolean sneaking, GrappleSettings cfg) {
         Vector pos = start.clone();
         for (int i = 0; i < ticks; i++) {
-            SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, sneaking, cfg);
+            SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, sneaking ? SNEAK : IDLE, cfg);
             assertNotNull(step);
             pos.add(step.velocity());
         }
@@ -163,7 +168,7 @@ class SwingPhysicsTest {
         GrappleSettings.Physics p = DEFAULTS.physics();
         return new GrappleSettings(DEFAULTS.item(), DEFAULTS.hook(), new GrappleSettings.Physics(
                 p.attachBoost(), p.pullSpeed(), speed, p.gravity(), p.steerForce(), p.spring(), p.drag()),
-                DEFAULTS.visuals());
+                DEFAULTS.energy(), DEFAULTS.visuals(), DEFAULTS.playerDefaults());
     }
 
     @Test
@@ -195,7 +200,7 @@ class SwingPhysicsTest {
             if (reelIn) {
                 s.reelTicks = SwingPhysics.REEL_DURATION_TICKS; // right-click held
             }
-            SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, !reelIn, DEFAULTS);
+            SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, reelIn ? IDLE : SNEAK, DEFAULTS);
             assertNotNull(step);
             pos.add(step.velocity());
             assertTrue(++t < 1000, "never arrived");
@@ -216,7 +221,7 @@ class SwingPhysicsTest {
     @Test
     void reelOutStepReportsMode() {
         Vector pos = new Vector(0, 10, 0);
-        SwingPhysics.Step step = SwingPhysics.step(stationary(pos, 10), pos, LOOK_DOWN, true, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(stationary(pos, 10), pos, LOOK_DOWN, SNEAK, DEFAULTS);
         assertNotNull(step);
         assertEquals(SwingPhysics.ReelMode.OUT, step.reel());
     }
@@ -228,7 +233,7 @@ class SwingPhysicsTest {
         SwingState s = stationary(pos, 10.4);
         for (int i = 0; i < 50; i++) {
             s.velocity = new Vector(); // pretend the ground holds the player still
-            SwingPhysics.step(s, pos, LOOK_DOWN, true, DEFAULTS);
+            SwingPhysics.step(s, pos, LOOK_DOWN, SNEAK, DEFAULTS);
         }
         assertEquals(10 + SwingPhysics.REEL_OUT_MAX_SLACK, s.ropeLength, 1e-9);
     }
@@ -237,7 +242,7 @@ class SwingPhysicsTest {
     void reelOutNeverShortensRope() {
         Vector pos = new Vector(0, 10, 0);
         SwingState s = stationary(pos, 15); // already very slack
-        SwingPhysics.step(s, pos, LOOK_DOWN, true, DEFAULTS);
+        SwingPhysics.step(s, pos, LOOK_DOWN, SNEAK, DEFAULTS);
         assertEquals(15, s.ropeLength, 1e-9);
     }
 
@@ -246,7 +251,7 @@ class SwingPhysicsTest {
         double max = DEFAULTS.hook().maxRange();
         Vector pos = ANCHOR.clone().subtract(new Vector(0, max, 0));
         SwingState s = stationary(pos, max - 0.05);
-        SwingPhysics.step(s, pos, LOOK_DOWN, true, DEFAULTS);
+        SwingPhysics.step(s, pos, LOOK_DOWN, SNEAK, DEFAULTS);
         assertEquals(max, s.ropeLength, 1e-9);
     }
 
@@ -255,9 +260,42 @@ class SwingPhysicsTest {
         Vector pos = new Vector(0, 10, 0);
         SwingState s = stationary(pos, 10);
         s.reelTicks = 3;
-        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, true, DEFAULTS);
+        SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, SNEAK, DEFAULTS);
         assertNotNull(step);
         assertEquals(SwingPhysics.ReelMode.IN, step.reel());
         assertTrue(s.ropeLength < 10);
+    }
+
+    // --- Auto-release preference ------------------------------------------------------------
+
+    @Test
+    void autoReleaseOffKeepsHookNearAnchor() {
+        Vector pos = ANCHOR.clone().add(new Vector(0, -1.0, 0));
+        SwingPhysics.Step step = SwingPhysics.step(stationary(pos, 5), pos, LOOK_DOWN, STAY_HOOKED, DEFAULTS);
+        assertNotNull(step, "should stay attached inside the detach distance");
+    }
+
+    @Test
+    void autoReleaseOffHangsAtMinimumRope() {
+        // Reel all the way up, then let go of right-click: the player should settle hanging at
+        // about min-rope below the anchor instead of detaching.
+        Vector pos = new Vector(0, 10, 0);
+        SwingState s = stationary(pos, 10);
+        for (int i = 0; i < 200; i++) {
+            if (i < 60) {
+                s.reelTicks = SwingPhysics.REEL_DURATION_TICKS;
+            }
+            SwingPhysics.Step step = SwingPhysics.step(s, pos, LOOK_DOWN, STAY_HOOKED, DEFAULTS);
+            assertNotNull(step);
+            pos.add(step.velocity());
+        }
+        assertEquals(DEFAULTS.hook().minRope(), ANCHOR.getY() - pos.getY(), 0.5);
+    }
+
+    @Test
+    void autoReleaseOffSurvivesBeingOnTopOfAnchor() {
+        SwingPhysics.Step step = SwingPhysics.step(stationary(ANCHOR, 5), ANCHOR, LOOK_DOWN, STAY_HOOKED, DEFAULTS);
+        assertNotNull(step);
+        assertTrue(Double.isFinite(step.velocity().length()));
     }
 }

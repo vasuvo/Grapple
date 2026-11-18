@@ -90,10 +90,14 @@ public final class GrappleItem {
         return item;
     }
 
-    /** Returns true if {@code item} is a grappling hook. Null-safe. */
+    /**
+     * Returns true if {@code item} is a grappling hook. Null-safe. Called for every online player
+     * every tick (for the energy HUD), so it reads the item's data directly instead of cloning
+     * its ItemMeta.
+     */
     public boolean isGrappleItem(ItemStack item) {
         return item != null
-                && item.hasItemMeta()
-                && item.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
+                && !item.isEmpty()
+                && item.getPersistentDataContainer().has(key, PersistentDataType.BYTE);
     }
 }

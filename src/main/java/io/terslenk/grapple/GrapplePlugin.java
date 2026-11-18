@@ -2,10 +2,13 @@ package io.terslenk.grapple;
 
 import io.terslenk.grapple.command.GrappleCommand;
 import io.terslenk.grapple.config.GrappleSettings;
+import io.terslenk.grapple.energy.EnergyManager;
+import io.terslenk.grapple.hook.HeldItemHud;
 import io.terslenk.grapple.hook.HookLauncher;
 import io.terslenk.grapple.hook.HookManager;
 import io.terslenk.grapple.item.GrappleItem;
 import io.terslenk.grapple.listener.GrappleListener;
+import io.terslenk.grapple.settings.PlayerSettings;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -17,17 +20,25 @@ import org.bukkit.plugin.java.JavaPlugin;
  *        │                              fires & tracks               attached sessions,
  *        └──────(reel / release)──────────────────────────────────▶ ticked every tick
  *                                                                      │
- *                                          SwingPhysics (math) ◀──────┤
- *                                          RopeRenderer (entities) ◀──┤
- *                                          GrappleHud / GrappleEffects ◀┘
+ *                    EnergyManager (reel/fire costs, regen) ◀──────────┤
+ *                    PlayerSettings (per-player preferences) ◀─────────┤
+ *                    SwingPhysics (math) ◀─────────────────────────────┤
+ *                    RopeRenderer (entities) ◀─────────────────────────┤
+ *                    GrappleHud / GrappleEffects ◀─────────────────────┘
+ *
+ *  HeldItemHud: energy bar while holding the hook unattached
+ *  GrappleCommand: /grapple, /grapple reload, /grapple settings (SettingsMenu)
  * </pre>
  */
 public final class GrapplePlugin extends JavaPlugin {
 
     private volatile GrappleSettings settings;
     private GrappleItem grappleItem;
+    private PlayerSettings playerSettings;
+    private EnergyManager energy;
     private HookManager hooks;
     private HookLauncher launcher;
+    private HeldItemHud heldItemHud;
 
     @Override
     public void onEnable() {
@@ -35,11 +46,15 @@ public final class GrapplePlugin extends JavaPlugin {
         settings = GrappleSettings.load(getConfig(), getLogger());
 
         grappleItem = new GrappleItem(this);
-        hooks = new HookManager(this::settings);
-        launcher = new HookLauncher(this, this::settings, hooks);
+        playerSettings = new PlayerSettings(this, this::settings);
+        energy = new EnergyManager(this, this::settings);
+        hooks = new HookManager(this::settings, energy, playerSettings);
+        launcher = new HookLauncher(this, this::settings, hooks, energy);
+        heldItemHud = new HeldItemHud(this::settings, grappleItem, hooks, energy);
 
-        getServer().getPluginManager().registerEvents(new GrappleListener(grappleItem, launcher, hooks), this);
-        getServer().getScheduler().runTaskTimer(this, hooks::tickAll, 1L, 1L);
+        getServer().getPluginManager().registerEvents(
+                new GrappleListener(grappleItem, launcher, hooks, energy, heldItemHud), this);
+        getServer().getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
 
         PluginCommand cmd = getCommand("grapple");
         if (cmd != null) {
@@ -47,6 +62,13 @@ public final class GrapplePlugin extends JavaPlugin {
             cmd.setExecutor(executor);
             cmd.setTabCompleter(executor);
         }
+    }
+
+    /** Runs every server tick. Order matters: physics spends energy before regen and the HUD run. */
+    private void tick() {
+        hooks.tickAll();
+        energy.tick(hooks::isHooked);
+        heldItemHud.tick();
     }
 
     @Override
@@ -57,6 +79,9 @@ public final class GrapplePlugin extends JavaPlugin {
         }
         if (hooks != null) {
             hooks.releaseAll();
+        }
+        if (energy != null) {
+            energy.saveAll();
         }
     }
 
@@ -73,5 +98,9 @@ public final class GrapplePlugin extends JavaPlugin {
 
     public GrappleItem grappleItem() {
         return grappleItem;
+    }
+
+    public PlayerSettings playerSettings() {
+        return playerSettings;
     }
 }

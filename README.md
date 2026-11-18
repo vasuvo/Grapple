@@ -17,7 +17,18 @@ output are kept in [`original/`](original/) for reference.
 | Hold sneak, attached | Reel out (lower yourself) |
 | Left-click | Cut the rope |
 
-Get a hook with `/grapple` and reload the config with `/grapple reload` (permission `grapple.admin`).
+Reeling in costs **energy**, shown as a green-to-red bar on the action bar while you hold the hook.
+Energy regenerates over time. Swinging and lowering are free.
+
+| Command | Permission | |
+| :--- | :--- | :--- |
+| `/grapple` | `grapple.admin` (op) | Give yourself a hook |
+| `/grapple reload` | `grapple.admin` (op) | Reload `config.yml` |
+| `/grapple settings` | `grapple.settings` (everyone) | Clickable settings menu in chat |
+| `/grapple settings <setting> <on\|off>` | `grapple.settings` | Change a setting directly |
+
+Player settings: `auto-release` is on by default (see `player-defaults` in the config). When it's on,
+the hook lets go once you reach it. When it's off, you stay hooked until you left-click.
 
 ## Building
 
@@ -42,14 +53,23 @@ src/main/java/io/terslenk/grapple/
 ├── GrapplePlugin.java          entry point: wires components, owns current settings, reload
 ├── config/GrappleSettings      config.yml -> validated immutable records (only place config is read)
 ├── item/GrappleItem            creates the item / recognises it via a persistent-data tag
-├── command/GrappleCommand      /grapple, /grapple reload, tab completion
+├── command/GrappleCommand      /grapple, /grapple reload, /grapple settings, tab completion
+├── energy/
+│   ├── EnergyPool              one player's energy: spend / regen / delay (pure, unit-tested)
+│   └── EnergyManager           everyone's pools, costs, regen tick, saved in player data
+├── settings/
+│   ├── Toggle                  registry of on/off player preferences (add new ones here)
+│   ├── PlayerSettings          reads/writes choices in player data, falls back to server default
+│   └── SettingsMenu            the clickable chat menu
 ├── listener/GrappleListener    Bukkit events -> actions (no logic of its own)
 ├── hook/
 │   ├── HookLauncher            phase 1: hook projectile in flight
 │   ├── HookManager             phase 2: attached sessions, ticked every server tick
 │   ├── GrappleSession          per-player attached state (physics + rope)
 │   ├── GrappleEffects          every sound & particle
-│   └── GrappleHud              action-bar readout
+│   ├── GrappleHud              action-bar readouts and the energy bar
+│   ├── FixedWidth              pixel-exact padding so HUD elements never shift
+│   └── HeldItemHud             shows the energy bar while holding the hook unattached
 ├── physics/
 │   ├── SwingState              per-player physics state (no Bukkit entities -> testable)
 │   └── SwingPhysics            the movement model, pure math, all constants documented
@@ -96,6 +116,13 @@ you want, such as "reeling while looking up pulls harder".
 **Add per-player state** (durability, a second anchor, and so on): add a field to `GrappleSession`. If the
 physics needs it, add it to `SwingState` instead.
 
+**Add a player setting:** follow the steps in the `Toggle` Javadoc. That means adding an enum constant
+and a server default. The menu, the command and tab completion pick it up automatically.
+
+**Change what costs energy:** costs are paid in `EnergyManager.payForReelTick` (called from
+`HookManager.tickPlayer`) and `payForFire` (called from `HookLauncher.fire`). Add a new cost the same way:
+a config value in `GrappleSettings.Energy`, plus a `payFor...` method.
+
 **Add a subcommand:** add a `case` in `GrappleCommand.onCommand` and add the name to `SUBCOMMANDS`.
 
 **Add a permission for using the hook:** declare it in `plugin.yml`, then check it at the top of
@@ -130,6 +157,8 @@ Geyser's source code (`BedrockInventoryTransactionTranslator`, `BedrockAnimateTr
   correct. Mobile players can use the toggle sneak button.
 - **Movement:** the plugin only uses `setVelocity`, which Geyser forwards to Bedrock clients as entity
   motion, like knockback. Expect it to feel slightly less smooth than on Java, especially with high ping.
+- **Settings menu:** Bedrock chat can't be clicked, so Bedrock players type
+  `/grapple settings auto-release off`. The menu's footer says so.
 - **Visual only:** Bedrock clients don't render the `BlockDisplay` rope. The HUD is shown on the action
   bar, which works on Bedrock. Java `item.model` and custom model data are ignored for Bedrock players
   unless you set up Geyser custom item mappings. They see the plain `item.material`.
@@ -158,6 +187,15 @@ flash. Some known caveats:
 - The default item is an unbreakable `IRON_HOE` instead of a `TRIPWIRE_HOOK`. The hook also has its own
   cooldown group, so firing it doesn't put ordinary iron hoes on cooldown.
 - The HUD shows `LOWERING` while reeling out.
+- **Energy:** reeling in costs `energy.reel-in-cost` per tick. Firing can cost `energy.fire-cost`
+  (0 by default). Energy regenerates `energy.regen` per tick after a `regen-delay-ticks` pause.
+  Running dry stops the reel mid-pull, with a "fail" click. The HUD's speed meter is now an energy
+  meter, and it's also shown when holding the hook unattached. If you set `energy.enabled: false`,
+  the old speed meter comes back and reeling is free.
+- **The HUD layout is fixed.** Each value sits in a slot of constant pixel width, so nothing jumps
+  around as numbers change. `FixedWidth` explains how; glyph widths were measured from the 26.3 client font.
+- **Auto-release is a player setting** (`/grapple settings`). With it off, the player hangs at
+  `min-rope` below the anchor until they left-click.
 - Lowering is a little slower than reeling in. Gravity drives the descent, so it can't beat free fall;
   `reel-out-speed: 0.8` sits close to that limit. `SwingPhysicsTest.reelOutIsSlightlySlowerThanReelIn`
   keeps the two speeds in proportion.
