@@ -13,7 +13,6 @@ import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
@@ -24,8 +23,12 @@ import org.bukkit.inventory.ItemStack;
  *   <caption>Controls (main hand only)</caption>
  *   <tr><td>Right-click, not attached</td><td>fire hook</td></tr>
  *   <tr><td>Right-click, attached</td><td>reel in</td></tr>
- *   <tr><td>Left-click or start sneaking</td><td>cut rope</td></tr>
+ *   <tr><td>Hold sneak, attached</td><td>reel out (polled by {@link HookManager#tickAll})</td></tr>
+ *   <tr><td>Left-click</td><td>cut rope</td></tr>
  * </table>
+ *
+ * <p>Every control maps to input that Geyser translates for Bedrock players: use-item (right
+ * click), arm swing (left click, which Paper reports as LEFT_CLICK_AIR/BLOCK) and sneaking.
  */
 public final class GrappleListener implements Listener {
 
@@ -55,7 +58,7 @@ public final class GrappleListener implements Listener {
                 if (hooks.isHooked(p)) {
                     hooks.reel(p);
                 } else {
-                    launcher.fire(p, held.getType());
+                    launcher.fire(p, held);
                 }
             }
             case LEFT_CLICK_AIR, LEFT_CLICK_BLOCK -> {
@@ -81,13 +84,6 @@ public final class GrappleListener implements Listener {
                 e.getInventory().setResult(null);
                 return;
             }
-        }
-    }
-
-    @EventHandler
-    public void onSneak(PlayerToggleSneakEvent e) {
-        if (e.isSneaking()) {
-            cutRope(e.getPlayer());
         }
     }
 

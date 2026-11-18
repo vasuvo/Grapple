@@ -57,6 +57,13 @@ public final class SwingPhysics {
     public static final double REEL_SIDE_DAMPING = 0.18;
 
     /**
+     * Reeling out only pays out rope while it is under tension: the rope never grows longer than
+     * the current distance plus this slack. Without the cap, sneaking while standing on the ground
+     * would silently pay out rope up to max-range, so the next step off a ledge would be a long fall.
+     */
+    public static final double REEL_OUT_MAX_SLACK = 0.5;
+
+    /**
      * When the player swings upward with this much slack, the rope slowly shortens to follow them,
      * which keeps arcs tight instead of letting the player free-fall back to the full length.
      */
@@ -76,15 +83,25 @@ public final class SwingPhysics {
 
     private SwingPhysics() {}
 
+    /** What the winch did this tick. */
+    public enum ReelMode {
+        /** Rope length left to the physics (slack, swinging, auto-shortening). */
+        NONE,
+        /** Right-click: pulling the player in. */
+        IN,
+        /** Sneaking: paying out rope to lower the player. */
+        OUT
+    }
+
     /**
      * Result of one physics tick.
      *
      * @param velocity the velocity to apply to the player
      * @param distance distance from the player to the anchor
-     * @param reeling  whether the player was reeling this tick
+     * @param reel     what the winch did this tick
      * @param taut     whether the rope is stretched (the player is past the rope length)
      */
-    public record Step(Vector velocity, double distance, boolean reeling, boolean taut) {}
+    public record Step(Vector velocity, double distance, ReelMode reel, boolean taut) {}
 
     /**
      * Computes the velocity right after the hook attaches.
@@ -112,12 +129,17 @@ public final class SwingPhysics {
     /**
      * Advances the swing by one tick and updates {@code s} in place.
      *
+     * <p>Reeling in (an active right-click) takes priority over reeling out, so right-clicking
+     * while sneaking pulls the player in.
+     *
      * @param s        the state to advance
      * @param position the player's current bounding-box centre
      * @param look     the player's (unit) look direction
+     * @param reelOut  whether the player wants to pay out rope (is sneaking)
      * @return the step result, or {@code null} if the player reached the anchor and the hook should release
      */
-    public static Step step(SwingState s, Vector position, Vector look, GrappleSettings settings) {
+    public static Step step(SwingState s, Vector position, Vector look, boolean reelOut,
+                            GrappleSettings settings) {
         GrappleSettings.Physics phys = settings.physics();
         GrappleSettings.Hook hook = settings.hook();
 
@@ -139,15 +161,27 @@ public final class SwingPhysics {
 
         applySteering(vel, look, dir, dist, phys.steerForce());
 
-        boolean reeling = s.isReeling();
-        if (reeling) {
-            s.reelTicks--;
-            s.ropeLength = Math.max(hook.minRope(), dist - REEL_SLACK);
-            vel.add(dir.clone().multiply(phys.pullSpeed()));
-            dampSideways(vel, dir, REEL_SIDE_DAMPING);
-        } else if (dist < s.ropeLength - AUTO_SHORTEN_SLACK && vel.getY() > AUTO_SHORTEN_MIN_RISE) {
-            s.ropeLength = Math.max(hook.minRope(),
-                    s.ropeLength * (1.0 - AUTO_SHORTEN_RATE) + dist * AUTO_SHORTEN_RATE);
+        ReelMode reel = s.isReelingIn() ? ReelMode.IN : reelOut ? ReelMode.OUT : ReelMode.NONE;
+        switch (reel) {
+            case IN -> {
+                s.reelTicks--;
+                s.ropeLength = Math.max(hook.minRope(), dist - REEL_SLACK);
+                vel.add(dir.clone().multiply(phys.pullSpeed()));
+                dampSideways(vel, dir, REEL_SIDE_DAMPING);
+            }
+            case OUT -> {
+                // Pay out rope; gravity and the rope tension then lower the player smoothly.
+                double limit = Math.min(hook.maxRange(), dist + REEL_OUT_MAX_SLACK);
+                if (s.ropeLength < limit) {
+                    s.ropeLength = Math.min(limit, s.ropeLength + phys.reelOutSpeed());
+                }
+            }
+            case NONE -> {
+                if (dist < s.ropeLength - AUTO_SHORTEN_SLACK && vel.getY() > AUTO_SHORTEN_MIN_RISE) {
+                    s.ropeLength = Math.max(hook.minRope(),
+                            s.ropeLength * (1.0 - AUTO_SHORTEN_RATE) + dist * AUTO_SHORTEN_RATE);
+                }
+            }
         }
 
         boolean taut = dist > s.ropeLength;
@@ -167,7 +201,7 @@ public final class SwingPhysics {
         vel.multiply(phys.drag());
         clampSpeed(vel, hook.maxSpeed());
         s.velocity = vel.clone();
-        return new Step(vel, dist, reeling, taut);
+        return new Step(vel, dist, reel, taut);
     }
 
     /** Pushes velocity toward where the player is looking, perpendicular to the rope. */

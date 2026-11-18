@@ -42,8 +42,8 @@ public final class GrappleCommand implements TabExecutor {
             }
             default -> {
                 if (sender instanceof Player p) {
-                    p.getInventory().addItem(plugin.grappleItem().create(plugin.settings().item()));
-                    p.sendMessage(Component.text("Right-click: shoot/reel | Left-click/Sneak: release", NamedTextColor.GRAY));
+                    p.getInventory().addItem(plugin.grappleItem().create(plugin.settings()));
+                    p.sendMessage(Component.text("Right-click: shoot / reel in | Sneak: reel out | Left-click: release", NamedTextColor.GRAY));
                 } else {
                     sender.sendMessage(Component.text("Usage: /" + label + " reload", NamedTextColor.GRAY));
                 }

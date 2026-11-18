@@ -6,13 +6,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
@@ -43,10 +43,10 @@ public final class HookLauncher {
      * Fires a new hook, cutting any existing rope. Ignored while the item is on cooldown or the
      * previous hook is still flying.
      *
-     * @param itemType material of the held item; the cooldown is applied to it
+     * @param held the grappling hook item; the cooldown is applied to its cooldown group
      */
-    public void fire(Player p, Material itemType) {
-        if (p.hasCooldown(itemType) || isFlying(inFlight.get(p.getUniqueId()))) {
+    public void fire(Player p, ItemStack held) {
+        if (p.hasCooldown(held) || isFlying(inFlight.get(p.getUniqueId()))) {
             return;
         }
         cancel(p);
@@ -54,7 +54,7 @@ public final class HookLauncher {
 
         GrappleSettings.Hook cfg = settings.get().hook();
         if (cfg.cooldownTicks() > 0) {
-            p.setCooldown(itemType, cfg.cooldownTicks());
+            p.setCooldown(held, cfg.cooldownTicks());
         }
 
         Location origin = p.getEyeLocation();

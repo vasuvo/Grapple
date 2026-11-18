@@ -8,6 +8,17 @@ This is a modified version of [Grapple by Terslenk](https://modrinth.com/plugin/
 `0.0` release jar and then restructured and documented. The original jar and the raw decompiler
 output are kept in [`original/`](original/) for reference.
 
+## Controls
+
+| Input | Action |
+| :--- | :--- |
+| Right-click, not attached | Fire the hook |
+| Right-click, attached | Reel in |
+| Hold sneak, attached | Reel out (lower yourself) |
+| Left-click | Cut the rope |
+
+Get a hook with `/grapple` and reload the config with `/grapple reload` (permission `grapple.admin`).
+
 ## Building
 
 Requires JDK 25 or newer, because the 26.x compatibility check and test server need it. The built jar
@@ -53,9 +64,10 @@ src/main/java/io/terslenk/grapple/
 2. The arrow hits a block, then `HookLauncher.onHookHit` calls `HookManager.attach`. That creates a
    `GrappleSession` (a `SwingState` plus a `RopeRenderer`) and gives the player a boost toward the anchor.
 3. On every tick, `HookManager.tickAll` runs `SwingPhysics.step`, which returns the new velocity. The
-   manager applies it to the player, redraws the rope along `RopeCurve`, and updates the HUD.
-4. The session ends when the player sneaks, left-clicks, reaches the anchor, dies, quits, changes world,
-   or enters spectator mode. The rope entities are then removed.
+   manager applies it to the player, redraws the rope along `RopeCurve`, and updates the HUD. Reeling in
+   is set by right-clicks (`HookManager.reel`). Reeling out is read from `Player.isSneaking()` on each tick.
+4. The session ends when the player left-clicks, reaches the anchor, dies, quits, changes world, or
+   enters spectator mode. The rope entities are then removed.
 
 **Design rules that keep it easy to change:**
 
@@ -101,9 +113,58 @@ physics needs it, add it to `SwingState` instead.
 - If you need API that only exists in 26.x, raise `paperApiVersion` to `compatApiVersion` and raise
   `api-version` in `plugin.yml` to match. Doing that drops support for 1.21.x servers.
 
+## Geyser (Bedrock players)
+
+Everything that affects gameplay works through [Geyser](https://geysermc.org). This was checked against
+Geyser's source code (`BedrockInventoryTransactionTranslator`, `BedrockAnimateTranslator`, `InputCache`):
+
+- **Right-click (fire and reel in):** Geyser turns a Bedrock "use item" on air into a Java use-item packet
+  for any held item. Paper then fires `RIGHT_CLICK_AIR`. Using an item on a block becomes `RIGHT_CLICK_BLOCK`.
+  *Not yet tested on a real Bedrock client:* whether every Bedrock platform sends "use item on air" for
+  items with no Bedrock use action (hoes, sticks). Touch controls are the most likely problem. Holding
+  right-click to reel in continuously may also repeat less often than on Java. Check both with a phone
+  or console player.
+- **Left-click (cut the rope):** a Bedrock swing at air, including a tap on touch screens, becomes a Java
+  arm swing. Paper reports that as `LEFT_CLICK_AIR`.
+- **Sneak (reel out):** Geyser forwards the sneak state in the Java input packet, so `isSneaking()` is
+  correct. Mobile players can use the toggle sneak button.
+- **Movement:** the plugin only uses `setVelocity`, which Geyser forwards to Bedrock clients as entity
+  motion, like knockback. Expect it to feel slightly less smooth than on Java, especially with high ping.
+- **Visual only:** Bedrock clients don't render the `BlockDisplay` rope. The HUD is shown on the action
+  bar, which works on Bedrock. Java `item.model` and custom model data are ignored for Bedrock players
+  unless you set up Geyser custom item mappings. They see the plain `item.material`.
+
+**Item choice:** the default is `IRON_HOE`. Tools don't place blocks, so there is no fake tripwire hook
+flash. Some known caveats:
+
+- On Java, right-clicking grass or dirt with a hoe plays the till sound on the client, even though the
+  server cancels the tilling. The block itself doesn't change.
+- Axes are worse: the client briefly shows the stripped log.
+- [Geyser issue #6753](https://github.com/GeyserMC/Geyser/issues/6753), still open, reports that hoes,
+  shovels and axes don't till, path or strip for some Bedrock players on 26.3. That only affects using
+  the item on a block, which the grapple doesn't need. Most shots are fired at blocks beyond reach,
+  which counts as a click on air.
+- If players right-clicking nearby blocks with a hoe causes problems, use a material with no block
+  interaction instead, such as `IRON_PICKAXE` or `STICK`. To keep the hoe's look on Java, combine it
+  with `model: "minecraft:iron_hoe"`.
+
 ## Differences from the original 0.0 jar
 
-The gameplay behaviour is the same. These are the changes:
+**Gameplay changes:**
+
+- Sneaking now **reels out** (`physics.reel-out-speed`) instead of cutting the rope. Left-click still
+  cuts it. Reeling out only pays out rope while it is under tension, so sneaking on the ground doesn't
+  secretly let out lots of slack.
+- The default item is an unbreakable `IRON_HOE` instead of a `TRIPWIRE_HOOK`. The hook also has its own
+  cooldown group, so firing it doesn't put ordinary iron hoes on cooldown.
+- The HUD shows `LOWERING` while reeling out.
+- Lowering is a little slower than reeling in. Gravity drives the descent, so it can't beat free fall;
+  `reel-out-speed: 0.8` sits close to that limit. `SwingPhysicsTest.reelOutIsSlightlySlowerThanReelIn`
+  keeps the two speeds in proportion.
+- The item tooltip lists the controls (`item.lore`, MiniMessage format). The "Unbreakable" line and
+  the tool's attribute lines are hidden.
+
+**Fixes and smaller changes** (these don't affect gameplay):
 
 - **Fixed:** in-flight hook arrows are now removed on plugin disable or reload. Before, they were left
   behind.

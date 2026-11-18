@@ -34,9 +34,14 @@ final class GrappleEffects {
         p.playSound(p.getLocation(), Sound.ITEM_CROSSBOW_SHOOT, 0.5f, 1.6f);
     }
 
-    /** Winch click while reeling; called every other tick. */
-    static void reelTick(Player p) {
+    /** Winch click while reeling in; called every other tick. */
+    static void reelInTick(Player p) {
         p.playSound(p.getLocation(), Sound.BLOCK_DISPENSER_DISPENSE, 0.2f, 1.8f);
+    }
+
+    /** Lower, softer winch click while paying out rope; called every other tick. */
+    static void reelOutTick(Player p) {
+        p.playSound(p.getLocation(), Sound.BLOCK_DISPENSER_DISPENSE, 0.15f, 1.2f);
     }
 
     /** Speed trail behind a fast-moving player; called every other tick. */

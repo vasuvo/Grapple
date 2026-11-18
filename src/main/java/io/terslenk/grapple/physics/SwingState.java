@@ -20,7 +20,7 @@ public final class SwingState {
     public Vector lastPosition;
     /** Ticks since attaching. Drives the rope whip animation and every-other-tick effects. */
     public int ticks;
-    /** Remaining ticks of active reeling. Each right-click refreshes it to {@link SwingPhysics#REEL_DURATION_TICKS}. */
+    /** Remaining ticks of active reeling in. Each right-click refreshes it to {@link SwingPhysics#REEL_DURATION_TICKS}. */
     public int reelTicks;
 
     public SwingState(Vector anchor, double ropeLength, Vector position, Vector velocity) {
@@ -30,7 +30,7 @@ public final class SwingState {
         this.velocity = velocity.clone();
     }
 
-    public boolean isReeling() {
+    public boolean isReelingIn() {
         return reelTicks > 0;
     }
 }

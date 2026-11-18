@@ -43,7 +43,10 @@ public final class HookManager {
         return active.containsKey(p.getUniqueId());
     }
 
-    /** Starts (or extends) reeling in. Called on right-click while attached. */
+    /**
+     * Starts (or extends) reeling in. Called on right-click while attached. Reeling out needs no
+     * call: it happens on every tick the player is sneaking.
+     */
     public void reel(Player p) {
         GrappleSession s = active.get(p.getUniqueId());
         if (s != null) {
@@ -133,7 +136,10 @@ public final class HookManager {
     /** @return false if the session should end. */
     private boolean tickPlayer(Player p, GrappleSession s, GrappleSettings cfg) {
         Vector pos = p.getBoundingBox().getCenter();
-        SwingPhysics.Step step = SwingPhysics.step(s.swing, pos, p.getEyeLocation().getDirection(), cfg);
+        // Sneaking is polled every tick (rather than using PlayerToggleSneakEvent) so holding it
+        // pays out rope continuously. Geyser forwards Bedrock sneaking as the same Java state.
+        SwingPhysics.Step step = SwingPhysics.step(s.swing, pos, p.getEyeLocation().getDirection(),
+                p.isSneaking(), cfg);
         if (step == null) {
             return false; // reached the anchor
         }
@@ -142,8 +148,12 @@ public final class HookManager {
         p.setFallDistance(0.0f); // no fall damage while attached
 
         boolean evenTick = s.swing.ticks % 2 == 0;
-        if (step.reeling() && evenTick) {
-            GrappleEffects.reelTick(p);
+        if (evenTick) {
+            switch (step.reel()) {
+                case IN -> GrappleEffects.reelInTick(p);
+                case OUT -> GrappleEffects.reelOutTick(p);
+                case NONE -> { }
+            }
         }
         if (step.velocity().lengthSquared() > GrappleEffects.TRAIL_MIN_SPEED_SQ && evenTick) {
             GrappleEffects.trail(pos.toLocation(p.getWorld()));
@@ -160,7 +170,7 @@ public final class HookManager {
         Vector right = RopeCurve.rightOf(p.getEyeLocation().getDirection());
         Vector start = RopeCurve.handPosition(center, right);
         Vector control = RopeCurve.controlPoint(start, swing.anchor, swing.velocity, right,
-                swing.ticks, swing.isReeling());
+                swing.ticks, swing.isReelingIn());
         rope.render(start, control, swing.anchor);
     }
 }

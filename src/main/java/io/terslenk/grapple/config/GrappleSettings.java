@@ -1,5 +1,6 @@
 package io.terslenk.grapple.config;
 
+import java.util.List;
 import java.util.logging.Logger;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -21,8 +22,25 @@ import org.bukkit.configuration.ConfigurationSection;
  */
 public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals visuals) {
 
-    /** Settings for the item given by {@code /grapple}. */
-    public record Item(Material material, String name, String model, int customModelData) {}
+    /**
+     * Settings for the item given by {@code /grapple}. Only affects newly created items; items
+     * players already hold keep the look they were created with (they still work, though).
+     *
+     * @param unbreakable whether the item ignores durability (relevant for tools such as hoes)
+     * @param lore        tooltip lines in MiniMessage format
+     */
+    public record Item(Material material, String name, String model, int customModelData, boolean unbreakable,
+                       List<String> lore) {
+        public Item {
+            lore = List.copyOf(lore);
+        }
+    }
+
+    /** Default tooltip, mirrored in config.yml. Used when the {@code item.lore} key is missing. */
+    public static final List<String> DEFAULT_LORE = List.of(
+            "<gray>Right-click: <white>shoot / reel in",
+            "<gray>Sneak: <white>lower yourself",
+            "<gray>Left-click: <white>release");
 
     /**
      * Launch and rope-length limits.
@@ -38,9 +56,11 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals vis
     /**
      * Swing physics tuning. All values are per tick. See {@link io.terslenk.grapple.physics.SwingPhysics}
      * for exactly how each one is applied.
+     *
+     * @param reelOutSpeed rope paid out per tick while sneaking (blocks/tick)
      */
-    public record Physics(double attachBoost, double pullSpeed, double gravity, double steerForce,
-                          double spring, double drag) {}
+    public record Physics(double attachBoost, double pullSpeed, double reelOutSpeed, double gravity,
+                          double steerForce, double spring, double drag) {}
 
     /** Rope rendering and HUD. */
     public record Visuals(Material ropeMaterial, int segments, float thickness, boolean showHud) {}
@@ -54,10 +74,12 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals vis
      */
     public static GrappleSettings load(ConfigurationSection cfg, Logger log) {
         Item item = new Item(
-                material(cfg, "item.material", Material.TRIPWIRE_HOOK, true, log),
+                material(cfg, "item.material", Material.IRON_HOE, true, log),
                 cfg.getString("item.name", "Grappling Hook"),
                 cfg.getString("item.model", ""),
-                cfg.getInt("item.custom-model-data", 0));
+                cfg.getInt("item.custom-model-data", 0),
+                cfg.getBoolean("item.unbreakable", true),
+                cfg.isList("item.lore") ? cfg.getStringList("item.lore") : DEFAULT_LORE);
 
         Hook hook = new Hook(
                 cfg.getDouble("arrow-speed", 4.0),
@@ -69,6 +91,7 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Visuals vis
         Physics physics = new Physics(
                 cfg.getDouble("physics.attach-boost", 0.45),
                 cfg.getDouble("physics.pull-speed", 0.065),
+                cfg.getDouble("physics.reel-out-speed", 0.8),
                 cfg.getDouble("physics.gravity", 0.055),
                 cfg.getDouble("physics.steer-force", 0.025),
                 cfg.getDouble("physics.spring", 0.18),

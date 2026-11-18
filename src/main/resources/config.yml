@@ -1,12 +1,19 @@
 # Grapple configuration. Apply changes in-game with /grapple reload.
 # Distances are in blocks; speeds are in blocks per tick (multiply by 20 for blocks/second).
 
-# The grappling hook item handed out by /grapple.
+# The grappling hook item handed out by /grapple. Changes only affect newly created items.
+# Use a non-block item: block items (e.g. TRIPWIRE_HOOK) flash a fake placed block on right-click.
 item:
-  material: TRIPWIRE_HOOK
+  material: IRON_HOE
   name: "Grappling Hook"
   model: ""              # 1.21.4+ item model key, e.g. "myserver:grappling_hook" (empty = vanilla look)
   custom-model-data: 0   # Legacy numeric custom model data (0 = disabled)
+  unbreakable: true      # Stops tools wearing out when used to hit mobs
+  # Tooltip lines, in MiniMessage format (https://docs.advntr.dev/minimessage/format.html).
+  lore:
+    - "<gray>Right-click: <white>shoot / reel in"
+    - "<gray>Sneak: <white>lower yourself"
+    - "<gray>Left-click: <white>release"
 
 # Launching and rope limits.
 arrow-speed: 4.0       # Speed of the hook projectile.
@@ -18,7 +25,9 @@ cooldown-ticks: 10     # Item cooldown after firing (20 ticks = 1 second, 0 = no
 # Physics tuning (careful increasing steer or spring too much).
 physics:
   attach-boost: 0.45   # Impulse toward the anchor when the hook lands.
-  pull-speed: 0.065    # Pull toward the anchor per tick while reeling.
+  pull-speed: 0.065    # Pull toward the anchor per tick while reeling in (right-click).
+  reel-out-speed: 0.8  # Max rope paid out per tick while reeling out (holding sneak). The descent
+                       # is driven by gravity, so values above ~0.8 behave like a rope-caught free fall.
   gravity: 0.055       # Downward acceleration per tick while attached.
   steer-force: 0.025   # How strongly looking around bends the swing arc.
   spring: 0.18         # How hard a stretched rope snaps the player back in.

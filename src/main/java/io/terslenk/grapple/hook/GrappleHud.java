@@ -25,14 +25,13 @@ final class GrappleHud {
     static void show(Player p, SwingPhysics.Step step, double maxSpeed) {
         double speed = step.velocity().length();
 
-        Component state;
-        if (step.reeling()) {
-            state = Component.text("REELING", NamedTextColor.GOLD);
-        } else if (step.taut()) {
-            state = Component.text("SWINGING", NamedTextColor.AQUA);
-        } else {
-            state = Component.text("LOOSE", NamedTextColor.GRAY);
-        }
+        Component state = switch (step.reel()) {
+            case IN -> Component.text("REELING", NamedTextColor.GOLD);
+            case OUT -> Component.text("LOWERING", NamedTextColor.YELLOW);
+            case NONE -> step.taut()
+                    ? Component.text("SWINGING", NamedTextColor.AQUA)
+                    : Component.text("LOOSE", NamedTextColor.GRAY);
+        };
 
         int filled = (int) Math.round(Math.min(1.0, speed / maxSpeed) * BARS);
         NamedTextColor color = filled >= RED_AT ? NamedTextColor.RED
