@@ -51,8 +51,11 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Energy ener
      * @param minRope       the rope never gets shorter than this
      * @param maxSpeed      hard cap on the attached player's speed (blocks/tick)
      * @param cooldownTicks item cooldown after firing; 0 disables it
+     * @param snapDistance  the rope breaks if the player ends up farther than this from the anchor,
+     *                      e.g. after a teleport; never less than {@code maxRange}
      */
-    public record Hook(double arrowSpeed, double maxRange, double minRope, double maxSpeed, int cooldownTicks) {}
+    public record Hook(double arrowSpeed, double maxRange, double minRope, double maxSpeed, int cooldownTicks,
+                       double snapDistance) {}
 
     /**
      * Swing physics tuning. All values are per tick. See {@link io.terslenk.grapple.physics.SwingPhysics}
@@ -105,12 +108,21 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Energy ener
                 cfg.getBoolean("item.unbreakable", true),
                 cfg.isList("item.lore") ? cfg.getStringList("item.lore") : DEFAULT_LORE);
 
+        double maxRange = cfg.getDouble("max-range", 56.0);
+        double snapDistance = cfg.getDouble("snap-distance", 80.0);
+        // A snap distance inside max-range would break ropes during normal swinging.
+        if (!(snapDistance >= maxRange)) {
+            log.warning("snap-distance must be at least max-range (" + maxRange + "; was " + snapDistance
+                    + "); using " + maxRange + ".");
+            snapDistance = maxRange;
+        }
         Hook hook = new Hook(
                 cfg.getDouble("arrow-speed", 4.0),
-                cfg.getDouble("max-range", 56.0),
+                maxRange,
                 cfg.getDouble("min-rope", 2.5),
                 cfg.getDouble("max-speed", 1.35),
-                cfg.getInt("cooldown-ticks", 10));
+                cfg.getInt("cooldown-ticks", 10),
+                snapDistance);
 
         Physics physics = new Physics(
                 cfg.getDouble("physics.attach-boost", 0.45),

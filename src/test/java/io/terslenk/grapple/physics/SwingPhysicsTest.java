@@ -16,7 +16,7 @@ class SwingPhysicsTest {
     /** Mirrors the defaults in config.yml. */
     static final GrappleSettings DEFAULTS = new GrappleSettings(
             new GrappleSettings.Item(Material.IRON_HOE, "Grappling Hook", "", 0, true, GrappleSettings.DEFAULT_LORE),
-            new GrappleSettings.Hook(4.0, 56.0, 2.5, 1.35, 10),
+            new GrappleSettings.Hook(4.0, 56.0, 2.5, 1.35, 10, 80.0),
             new GrappleSettings.Physics(0.45, 0.065, 0.8, 0.055, 0.025, 0.18, 0.975),
             new GrappleSettings.Energy(true, 100.0, 2.5, 0.0, 0.4, 20, true),
             new GrappleSettings.Visuals(Material.STRIPPED_ACACIA_WOOD, 14, 0.07f, true),
@@ -32,6 +32,31 @@ class SwingPhysicsTest {
     /** A player hanging still at {@code pos}, with the given rope length. */
     static SwingState stationary(Vector pos, double ropeLength) {
         return new SwingState(ANCHOR, ropeLength, pos, new Vector());
+    }
+
+    @Test
+    void ropeHoldsAtMaxRange() {
+        double maxRange = DEFAULTS.hook().maxRange();
+        Vector pos = ANCHOR.clone().add(new Vector(maxRange, 0, 0));
+        assertFalse(SwingPhysics.ropeSnaps(pos, ANCHOR, DEFAULTS.hook().snapDistance()));
+    }
+
+    @Test
+    void ropeSnapsAfterTeleport() {
+        Vector spawn = ANCHOR.clone().add(new Vector(500, -10, 300));
+        assertTrue(SwingPhysics.ropeSnaps(spawn, ANCHOR, DEFAULTS.hook().snapDistance()));
+    }
+
+    @Test
+    void ropeSnapsJustPastSnapDistance() {
+        double snap = DEFAULTS.hook().snapDistance();
+        assertFalse(SwingPhysics.ropeSnaps(ANCHOR.clone().add(new Vector(0, -snap, 0)), ANCHOR, snap));
+        assertTrue(SwingPhysics.ropeSnaps(ANCHOR.clone().add(new Vector(0, -snap - 0.01, 0)), ANCHOR, snap));
+    }
+
+    @Test
+    void ropeSnapsOnNaNPosition() {
+        assertTrue(SwingPhysics.ropeSnaps(new Vector(Double.NaN, 0, 0), ANCHOR, DEFAULTS.hook().snapDistance()));
     }
 
     @Test

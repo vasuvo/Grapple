@@ -134,6 +134,20 @@ public final class SwingPhysics {
         return v;
     }
 
+    /**
+     * Whether the rope should break because the player is impossibly far from the anchor. Normal
+     * swinging never gets there (rope length is capped at {@code max-range}); this catches
+     * teleports ({@code /spawn}, {@code /tp}, ender pearls, plugins), which would otherwise stretch
+     * the rope across hundreds of blocks.
+     *
+     * @return true if the distance exceeds {@code snapDistance}, or is not a number
+     */
+    public static boolean ropeSnaps(Vector position, Vector anchor, double snapDistance) {
+        double distSq = position.distanceSquared(anchor);
+        // Written as !(within) so that a NaN distance also snaps.
+        return !(distSq <= snapDistance * snapDistance);
+    }
+
     /** Initial rope length for an attach at {@code distance}. */
     public static double initialRopeLength(double distance, GrappleSettings settings) {
         return Math.max(settings.hook().minRope(), distance * INITIAL_ROPE_FACTOR);

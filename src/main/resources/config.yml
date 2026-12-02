@@ -18,6 +18,8 @@ item:
 # Launching and rope limits.
 arrow-speed: 4.0       # Speed of the hook projectile.
 max-range: 56.0        # The hook is discarded once it flies this far; also the longest attachable rope.
+snap-distance: 80.0    # The rope breaks if the player gets farther than this from the hook, e.g. by
+                       # teleporting (/spawn, /tp, ender pearl). Must be at least max-range.
 min-rope: 2.5          # Reeling and auto-shortening never make the rope shorter than this.
 max-speed: 1.35        # Hard cap on player speed while attached.
 cooldown-ticks: 10     # Item cooldown after firing (20 ticks = 1 second, 0 = none).
