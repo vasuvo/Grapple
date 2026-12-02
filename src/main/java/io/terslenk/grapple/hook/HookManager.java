@@ -29,8 +29,9 @@ import org.bukkit.util.Vector;
  *   release() -> session removed, rope despawned  (player input, death, quit, world change, ...)
  * </pre>
  * A session also ends by itself when the player reaches the anchor (unless they turned
- * auto-release off), goes offline, dies, switches to spectator, changes world, or the rope
- * entities are removed externally.
+ * auto-release off), goes offline, dies, switches to spectator, changes world, ends up farther
+ * than {@code snap-distance} from the anchor (e.g. teleported), or the rope entities are removed
+ * externally.
  *
  * <p>All methods must be called on the main server thread.
  */
@@ -160,6 +161,12 @@ public final class HookManager {
     /** @return false if the session should end. */
     private boolean tickPlayer(Player p, GrappleSession s, GrappleSettings cfg) {
         Vector pos = p.getBoundingBox().getCenter();
+
+        // Teleported (or otherwise moved) far beyond any real rope length: break the rope.
+        if (SwingPhysics.ropeSnaps(pos, s.swing.anchor, cfg.hook().snapDistance())) {
+            GrappleEffects.release(p);
+            return false;
+        }
 
         // Reeling in costs energy every tick; running dry stops the reel mid-pull.
         if (s.swing.isReelingIn() && !energy.payForReelTick(p)) {

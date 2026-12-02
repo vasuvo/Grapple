@@ -86,8 +86,9 @@ src/main/java/io/terslenk/grapple/
 3. On every tick, `HookManager.tickAll` runs `SwingPhysics.step`, which returns the new velocity. The
    manager applies it to the player, redraws the rope along `RopeCurve`, and updates the HUD. Reeling in
    is set by right-clicks (`HookManager.reel`). Reeling out is read from `Player.isSneaking()` on each tick.
-4. The session ends when the player left-clicks, reaches the anchor, dies, quits, changes world, or
-   enters spectator mode. The rope entities are then removed.
+4. The session ends when the player left-clicks, reaches the anchor, dies, quits, changes world,
+   enters spectator mode, or ends up farther than `snap-distance` from the anchor (teleports). The
+   rope entities are then removed.
 
 **Design rules that keep it easy to change:**
 
@@ -208,6 +209,9 @@ flash. Some known caveats:
   behind.
 - **Fixed:** if rope entities are removed externally (for example by `/kill @e`), the session now ends
   cleanly instead of leaving an invisible rope attached.
+- **Fixed (1.1.0):** teleporting while hooked (`/spawn`, `/tp`, ender pearls) used to keep the rope
+  attached and stretch it across hundreds of blocks. The rope now snaps once the player is farther
+  than `snap-distance` (default 80, must be ≥ `max-range`) from the anchor.
 - **Fixed:** the tick loop iterates over a snapshot, so another plugin reacting to velocity events can't
   cause a `ConcurrentModificationException`.
 - **Added:** warnings in the console for invalid materials or segment counts. Before, these fell back to

@@ -10,11 +10,14 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
   source existed, so this repo was rebuilt by decompiling the 0.0 jar with Vineflower and then
   restructuring and documenting the result.
 - `original/` keeps the original jar and the raw decompiled sources for reference. Don't edit it.
-- Tag `v1.0.0-baseline` (commit 2879a86) is the faithful rebuild, before any behaviour changes.
-- Commit history (one commit per feature batch):
-  1. 2879a86: rebuild from the decompiled jar (baseline)
-  2. f59183d: reel-out on sneak, iron hoe item, controls tooltip (lore)
-  3. b786543: reel-in energy, auto-release player setting, fixed-width HUD
+- Tag `v1.0.0-baseline` (commit 585ee6e) is the faithful rebuild, before any behaviour changes.
+- Commit history (one commit per feature batch). Hashes changed on 2026-12-02 when the history was
+  re-authored from connorpugh to vasuvo:
+  1. 585ee6e: rebuild from the decompiled jar (baseline)
+  2. 5cd384a: reel-out on sneak, iron hoe item, controls tooltip (lore)
+  3. 20f3359: reel-in energy, auto-release player setting, fixed-width HUD
+  4. f887ab4: this CLAUDE.md
+  5. v1.1.0: rope snaps past `snap-distance` (teleport fix)
 
 ## How the owner works
 
@@ -29,7 +32,13 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
 - Their main version is **Paper 26.3**. Geyser (Bedrock) compatibility matters for gameplay;
   visuals may be Java-only.
 - They have accepted the Minecraft EULA in `run/` themselves. Leave that to the user in the future.
-- The repo is not pushed to any remote (as of 2026-12-02).
+- **GitHub: vasuvo only.** The repo is public at https://github.com/vasuvo/Grapple. Every GitHub
+  action and commit uses the vasuvo account (repo-local `user.name`/`user.email` and a repo-local
+  `gh auth git-credential` helper are set); never the PC's other account, connorpugh.
+- The repo lives at `Desktop/Claude/ATDisc/plugins/Grapple` (moved 2026-12-02). Releases and
+  deploys to the live ATDisc server go through the ATDisc workspace: `bash tools/release.sh
+  plugins/Grapple` from the ATDisc folder, then the HypeServ steps in `ATDisc/plugins/README.md`.
+  Bump `version` in build.gradle.kts before every release.
 
 ## Build and toolchain
 
@@ -91,6 +100,10 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
   - Pendulum physics: a one-sided spring with gravity, steering and drag.
   - `ReelMode {NONE, IN, OUT}`, and `step()` returns a `Step(velocity, distance, reel, taut)`.
   - `step()` returns null only when distance < DETACH_DISTANCE (1.8) **and** auto-release is on.
+  - `ropeSnaps(pos, anchor, snapDistance)` is checked first each tick in `HookManager.tickPlayer`;
+    past `snap-distance` (default 80, clamped to ≥ max-range) the rope breaks with the release
+    sound. This is the teleport fix: there is no PlayerTeleportEvent handler on purpose, the
+    distance check covers every way of moving.
   - Reel-in takes priority over reel-out. Reel-out pays out rope up to
     `min(maxRange, dist + REEL_OUT_MAX_SLACK 0.5)`.
 - `physics/SwingState`: per-session state.
@@ -112,11 +125,11 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
 - `settings/SettingsMenu`: a chat GUI with clickable [ON]/[OFF] buttons and a footer showing the
   typed command (for Bedrock).
 
-Tests (41, all passing at b786543):
+Tests (45, all passing at v1.1.0):
 
 | Test class | Tests |
 |---|---|
-| SwingPhysicsTest | 21 |
+| SwingPhysicsTest | 25 |
 | RopeCurveTest | 4 |
 | EnergyPoolTest | 8 |
 | FixedWidthTest | 6 |
@@ -206,6 +219,7 @@ pad with pixel accuracy.
 - `hook`:
   - arrow-speed 4.0
   - max-range 56
+  - snap-distance 80
   - min-rope 2.5
   - max-speed 1.35 (blocks/tick)
   - cooldown-ticks 10
@@ -241,4 +255,3 @@ values.
 - Tune `energy.fire-cost` to close the free attach-boost loophole.
 - Test on a real Bedrock client: firing at the air, holding right-click to reel in on touch
   screens.
-- Push the repo to GitHub for backup.
