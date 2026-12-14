@@ -1,0 +1,27 @@
+# Grapple Settings
+arrow-speed: 4.0
+max-range: 56.0
+min-rope: 2.5
+max-speed: 1.35
+cooldown-ticks: 10
+
+# Physics tuning (careful increasing steer or spring too much)
+physics:
+  attach-boost: 0.45
+  pull-speed: 0.065
+  gravity: 0.055
+  steer-force: 0.025
+  spring: 0.18
+  drag: 0.975
+
+# Visuals & HUD
+visuals:
+  rope-material: STRIPPED_ACACIA_WOOD
+  segments: 14
+  thickness: 0.07
+  show-hud: true
+# Base material
+item:
+  material: TRIPWIRE_HOOK
+  name: "Grappling Hook"
+  model: "" # e.g. "myserver:grappling_hook" (leave empty for default)
