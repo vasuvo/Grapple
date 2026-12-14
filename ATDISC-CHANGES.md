@@ -1,0 +1,74 @@
+# Our changes to Grapple
+
+Grapple is made by Terslenk (MIT). This file lists everything ATDisc changed in it.
+Anything not listed here is the author's original code. The author's code alone is on the branch `original`;
+`python tools/fork.py diff Grapple` in the ATDisc workspace shows the exact difference.
+
+There is no public source, so `original` holds the decompiled jar. Our version is a restructured rewrite of it, so nearly
+every file differs. To update: `fork.py jardiff` between the author's old and new jar shows what they changed; port that by hand.
+
+Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status. How it works:
+`plugins/MODIFYING.md` in the workspace.
+
+## C1: Rebuilt from the decompiled jar
+
+- **What:** The author's three classes became a documented Gradle project with small classes and tests, with the same behaviour. `original/` in our branch is an older copy of the same decompiled code.
+- **Why:** No source was published, and the decompiled code was hard to change safely.
+- **Files:** `*`
+- **Since:** 1.0.0 (585ee6e, tag `v1.0.0-baseline`)
+- **Status:** active
+- **When updating:** The author's jar calls itself 1.0.0 too; on Modrinth it is 0.0.
+
+## C2: Sneak lowers the player
+
+- **What:** Holding sneak lets rope out (`physics.reel-out-speed`) instead of cutting it. Left-click still lets go.
+- **Why:** Asked for by the user.
+- **Files:** `src/main/java/io/terslenk/grapple/physics/*`, `src/main/java/io/terslenk/grapple/hook/HookManager.java`, `src/main/java/io/terslenk/grapple/listener/GrappleListener.java`
+- **Since:** 1.0.0 (5cd384a)
+- **Status:** active
+
+## C3: Iron hoe with a controls tooltip
+
+- **What:** The item is an unbreakable iron hoe with its own cooldown group, and its tooltip lists the controls (`item.lore`).
+- **Why:** The original tripwire hook showed a ghost block for a moment when used.
+- **Files:** `src/main/java/io/terslenk/grapple/item/GrappleItem.java`, `src/main/resources/config.yml`
+- **Since:** 1.0.0 (5cd384a)
+- **Status:** active
+
+## C4: Energy
+
+- **What:** Reeling in costs energy, which comes back over time and is saved per player (`energy:` settings).
+- **Why:** Asked for by the user.
+- **Files:** `src/main/java/io/terslenk/grapple/energy/*`
+- **Since:** 1.0.0 (20f3359)
+- **Status:** active
+
+## C5: Player settings
+
+- **What:** `/grapple settings` lets each player turn auto-release at the anchor on or off. Permission `grapple.settings`.
+- **Why:** Asked for by the user.
+- **Files:** `src/main/java/io/terslenk/grapple/settings/*`, `src/main/java/io/terslenk/grapple/command/GrappleCommand.java`
+- **Since:** 1.0.0 (20f3359)
+- **Status:** active
+
+## C6: Display that doesn't jump around
+
+- **What:** The status text above the hotbar has fixed-width parts and shows the energy.
+- **Why:** Parts moved whenever a number changed width.
+- **Files:** `src/main/java/io/terslenk/grapple/hook/FixedWidth.java`, `src/main/java/io/terslenk/grapple/hook/GrappleHud.java`, `src/main/java/io/terslenk/grapple/hook/HeldItemHud.java`
+- **Since:** 1.0.0 (20f3359)
+- **Status:** active
+
+## C7: Rope snaps when teleported
+
+- **What:** The rope breaks when the player is further than `snap-distance` (80) from the anchor.
+- **Why:** `/spawn` or an ender pearl stretched the rope across the map.
+- **Files:** `src/main/java/io/terslenk/grapple/physics/SwingPhysics.java`, `src/main/java/io/terslenk/grapple/hook/HookManager.java`, `src/main/resources/config.yml`
+- **Since:** 1.1.0 (094f38f)
+- **Status:** active
+
+## Updates from the author
+
+| Date | Author's version | Our version | Notes |
+| :--- | :--- | :--- | :--- |
+| 2026-11-18 | 0.0 | 1.0.0 | Starting point (585ee6e) |

@@ -9,6 +9,8 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
 - Grapple is a Paper plugin (https://modrinth.com/plugin/grapple, MIT, author Terslenk). No public
   source existed, so this repo was rebuilt by decompiling the 0.0 jar with Vineflower and then
   restructuring and documenting the result.
+- Branch `original` holds only the author's decompiled code, and ATDISC-CHANGES.md lists what we changed. Author
+  updates: workspace `plugins/MODIFYING.md`.
 - `original/` keeps the original jar and the raw decompiled sources for reference. Don't edit it.
 - Tag `v1.0.0-baseline` (commit 585ee6e) is the faithful rebuild, before any behaviour changes.
 - Commit history (one commit per feature batch). Hashes changed on 2026-12-02 when the history was
