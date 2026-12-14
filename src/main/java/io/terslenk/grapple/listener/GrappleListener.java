@@ -8,11 +8,13 @@ import io.terslenk.grapple.item.GrappleItem;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -27,6 +29,7 @@ import org.bukkit.inventory.ItemStack;
  *   <tr><td>Right-click, attached</td><td>reel in</td></tr>
  *   <tr><td>Hold sneak, attached</td><td>reel out (polled by {@link HookManager#tickAll})</td></tr>
  *   <tr><td>Left-click</td><td>cut rope</td></tr>
+ *   <tr><td>Drop the hook</td><td>cut rope</td></tr>
  * </table>
  *
  * <p>Every control maps to input that Geyser translates for Bedrock players: use-item (right
@@ -91,6 +94,20 @@ public final class GrappleListener implements Listener {
                 e.getInventory().setResult(null);
                 return;
             }
+        }
+    }
+
+    /**
+     * Dropping the hook lets go of the rope. The server takes the item out of the inventory before
+     * firing this event, so a hook still in the main hand means the player only threw away a spare.
+     * Runs last and skips cancelled drops, because then the player keeps the hook.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent e) {
+        Player p = e.getPlayer();
+        if (item.isGrappleItem(e.getItemDrop().getItemStack())
+                && !item.isGrappleItem(p.getInventory().getItemInMainHand())) {
+            cutRope(p);
         }
     }
 

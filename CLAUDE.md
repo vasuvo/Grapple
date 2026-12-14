@@ -83,7 +83,7 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
   - `isGrappleItem` reads `item.getPersistentDataContainer()` directly, without cloning ItemMeta.
 - `listener/GrappleListener`:
   - Right-click reels in if attached, otherwise fires.
-  - Left-click releases.
+  - Left-click releases, and so does dropping the hook (unless another hook is still in the main hand).
   - It also handles arrow hits, blocks crafting with the item, and cleans up on quit, death and
     world change.
   - There is no sneak handler: sneak is read each tick inside the physics as reel-out.
@@ -148,7 +148,7 @@ Keep new logic pure where possible and add tests.
 - **Controls:**
   - Right-click: shoot, then reel in while held.
   - Sneak: reel out / lower.
-  - Left-click: release.
+  - Left-click or dropping the hook: release.
   - The original had sneak release as well; the user wanted it changed to reel out.
 - **Reel-out speed is 0.8** (config `physics.reel-out-speed`). The user wanted lowering "just a
   little slower than reeling". 0.12 was far too slow. Simulation showed reel-in averages about

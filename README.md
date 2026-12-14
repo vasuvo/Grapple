@@ -15,7 +15,7 @@ output are kept in [`original/`](original/) for reference.
 | Right-click, not attached | Fire the hook |
 | Right-click, attached | Reel in |
 | Hold sneak, attached | Reel out (lower yourself) |
-| Left-click | Cut the rope |
+| Left-click, or drop the hook | Cut the rope |
 
 Reeling in costs **energy**, shown as a green-to-red bar on the action bar while you hold the hook.
 Energy regenerates over time. Swinging and lowering are free.
@@ -86,7 +86,7 @@ src/main/java/io/terslenk/grapple/
 3. On every tick, `HookManager.tickAll` runs `SwingPhysics.step`, which returns the new velocity. The
    manager applies it to the player, redraws the rope along `RopeCurve`, and updates the HUD. Reeling in
    is set by right-clicks (`HookManager.reel`). Reeling out is read from `Player.isSneaking()` on each tick.
-4. The session ends when the player left-clicks, reaches the anchor, dies, quits, changes world,
+4. The session ends when the player left-clicks, drops the hook, reaches the anchor, dies, quits, changes world,
    enters spectator mode, or ends up farther than `snap-distance` from the anchor (teleports). The
    rope entities are then removed.
 

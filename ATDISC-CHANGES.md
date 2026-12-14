@@ -67,6 +67,14 @@ Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status.
 - **Since:** 1.1.0 (094f38f)
 - **Status:** active
 
+## C8: Dropping the hook lets go
+
+- **What:** Dropping the grappling hook cuts the rope, and discards a hook still in flight. Dropping a spare while holding another hook doesn't.
+- **Why:** Players kept swinging without the hook, and couldn't let go because left-click only works while holding it.
+- **Files:** `src/main/java/io/terslenk/grapple/listener/GrappleListener.java`
+- **Since:** 1.1.1
+- **Status:** active
+
 ## Updates from the author
 
 | Date | Author's version | Our version | Notes |
