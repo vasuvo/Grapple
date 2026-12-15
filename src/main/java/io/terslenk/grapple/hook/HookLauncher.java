@@ -19,7 +19,8 @@ import org.bukkit.plugin.Plugin;
 
 /**
  * Handles the <em>in-flight</em> phase: firing the hook projectile, discarding it when it flies
- * out of range, and handing a block hit to {@link HookManager#attach}.
+ * out of range, and handing a block hit to {@link HookManager#attach} and a creature hit to
+ * {@link EntityHookHandler#hook}.
  *
  * <p>The projectile is a vanilla arrow with gravity disabled and pickup disallowed, tagged with
  * {@code grapple:grapple_arrow} so hits can be recognised. At most one hook per player is in
@@ -30,14 +31,19 @@ public final class HookLauncher {
     private final Plugin plugin;
     private final Supplier<GrappleSettings> settings;
     private final HookManager hooks;
+    private final EntityHookHandler entityHooks;
     private final EnergyManager energy;
     private final NamespacedKey arrowKey;
     private final Map<UUID, Arrow> inFlight = new HashMap<>();
+    /** The item each in-flight hook was fired from, so a creature hit can put that item on cooldown. */
+    private final Map<UUID, ItemStack> firedWith = new HashMap<>();
 
-    public HookLauncher(Plugin plugin, Supplier<GrappleSettings> settings, HookManager hooks, EnergyManager energy) {
+    public HookLauncher(Plugin plugin, Supplier<GrappleSettings> settings, HookManager hooks,
+                        EntityHookHandler entityHooks, EnergyManager energy) {
         this.plugin = plugin;
         this.settings = settings;
         this.hooks = hooks;
+        this.entityHooks = entityHooks;
         this.energy = energy;
         this.arrowKey = new NamespacedKey(plugin, "grapple_arrow");
     }
@@ -71,6 +77,7 @@ public final class HookLauncher {
         arrow.setGravity(false);
         arrow.getPersistentDataContainer().set(arrowKey, PersistentDataType.BYTE, (byte) 1);
         inFlight.put(p.getUniqueId(), arrow);
+        firedWith.put(p.getUniqueId(), held.clone());
         GrappleEffects.launch(p);
 
         // Discard the hook once it flies past max range. The task ends itself when the arrow
@@ -97,16 +104,20 @@ public final class HookLauncher {
     }
 
     /**
-     * Called when a hook projectile hits something. Block hits attach the rope; entity hits just
-     * discard the hook. The projectile is always removed.
+     * Called when a hook projectile hits something. Block hits attach the rope; creature hits go
+     * to {@link EntityHookHandler#hook}. The projectile is always removed.
      *
-     * @param hitBlock the block that was hit, or null if an entity was hit
+     * @param hitBlock  the block that was hit, or null if an entity was hit
+     * @param hitEntity the entity that was hit, or null if a block was hit
      */
-    public void onHookHit(AbstractArrow arrow, Block hitBlock) {
+    public void onHookHit(AbstractArrow arrow, Block hitBlock, Entity hitEntity) {
         if (arrow.getShooter() instanceof Player p) {
-            inFlight.remove(p.getUniqueId(), arrow);
+            boolean ours = inFlight.remove(p.getUniqueId(), arrow);
+            ItemStack item = ours ? firedWith.remove(p.getUniqueId()) : null;
             if (hitBlock != null) {
                 hooks.attach(p, arrow.getLocation().toVector());
+            } else if (hitEntity != null && item != null) {
+                entityHooks.hook(p, hitEntity, arrow, item);
             }
         }
         arrow.remove();
@@ -114,6 +125,7 @@ public final class HookLauncher {
 
     /** Removes the player's in-flight hook, if any. */
     public void cancel(Player p) {
+        firedWith.remove(p.getUniqueId());
         Arrow old = inFlight.remove(p.getUniqueId());
         if (old != null && old.isValid()) {
             old.remove();
@@ -124,6 +136,7 @@ public final class HookLauncher {
     public void cancelAll() {
         inFlight.values().forEach(Entity::remove);
         inFlight.clear();
+        firedWith.clear();
     }
 
     private static boolean isFlying(Arrow a) {

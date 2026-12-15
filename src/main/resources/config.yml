@@ -14,6 +14,7 @@ item:
     - "<gray>Right-click: <white>shoot / reel in"
     - "<gray>Sneak: <white>lower yourself"
     - "<gray>Left-click: <white>release"
+    - "<gray>Hook a creature: <white>rope it"
 
 # Launching and rope limits.
 arrow-speed: 4.0       # Speed of the hook projectile.
@@ -46,6 +47,21 @@ energy:
   regen: 0.4                 # Per tick. 100 / 0.4 = 250 ticks = 12.5 seconds from empty to full.
   regen-delay-ticks: 20      # Regeneration pauses this long after spending energy.
   regen-while-attached: true # false = only regenerate while not hanging on a rope.
+
+# Hooking a creature instead of a block: the hook hits once for `damage`, goes on a longer cooldown,
+# and then works like a normal rope (right-click reels in for energy, sneak lets rope out, left-click
+# lets go). Other players, big creatures, bosses and very tough ones are the anchor you swing from;
+# small creatures (about player-sized or less) hang on the rope with you as their anchor instead.
+# Damage that PvP settings or protected regions would block also blocks the pull.
+entity-hook:
+  enabled: true          # false = the hook passes harmlessly through creatures.
+  damage: 4.0            # 2 = one heart, before armour.
+  cooldown-ticks: 60     # Item cooldown after a hit lands, instead of cooldown-ticks above (60 = 3 seconds).
+  pull-speed: 0.085      # Like physics.pull-speed, but on a creature's rope (reels in a bit faster).
+  heavy-volume: 2.0      # Hitbox volume (width x width x height) from which a creature is the anchor.
+                         # Player 0.65, spider 1.8, iron golem 5.3, ravager 8.4.
+  heavy-max-health: 100  # Max health from which a creature is the anchor (0 = ignore health).
+                         # Iron golem and ravager 100, wither 300, warden 500.
 
 # Defaults for per-player preferences. Players can override these with /grapple settings.
 player-defaults:

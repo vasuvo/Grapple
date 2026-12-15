@@ -15,12 +15,19 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
 
 /**
  * Owns every <em>attached</em> grappling hook (the in-flight projectile phase is handled by
  * {@link HookLauncher}).
+ *
+ * <p>A rope is anchored in a block ({@link #attach}) or to a creature ({@link #attachToEntity}).
+ * With a creature the anchor moves with it every tick, and for small creatures the roles swap: the
+ * creature hangs on the rope and the player is its anchor. Either way the player controls the
+ * winch (right-click reels in for energy, sneak pays out, left-click lets go) and the same
+ * {@link SwingPhysics} moves whoever hangs on the rope.
  *
  * <h2>Lifecycle</h2>
  * <pre>
@@ -101,9 +108,38 @@ public final class HookManager {
         GrappleEffects.attach(p, anchor.toLocation(p.getWorld()));
 
         SwingState swing = new SwingState(anchor, SwingPhysics.initialRopeLength(dist, cfg), pos, startVel);
-        GrappleSession session = new GrappleSession(swing, rope);
+        GrappleSession session = new GrappleSession(swing, rope, null, false);
         active.put(p.getUniqueId(), session);
-        renderRope(p, pos, swing, rope);
+        renderRope(p, session);
+    }
+
+    /**
+     * Ties the player's rope to {@code target}, replacing any existing one. If {@code targetSwings},
+     * the creature hangs on the rope and the player is its anchor; otherwise the player swings from
+     * the creature. Does nothing if they are out of range or too close.
+     */
+    public void attachToEntity(Player p, LivingEntity target, boolean targetSwings) {
+        release(p);
+        GrappleSettings cfg = settings.get();
+
+        LivingEntity swinger = targetSwings ? target : p;
+        Vector pos = swinger.getBoundingBox().getCenter();
+        Vector anchor = (targetSwings ? p : target).getBoundingBox().getCenter();
+        double dist = pos.distance(anchor);
+        if (!(dist <= cfg.hook().maxRange() && dist >= SwingPhysics.MIN_ATTACH_DISTANCE)) {
+            return;
+        }
+
+        RopeRenderer rope = RopeRenderer.spawn(p.getLocation(), cfg);
+
+        Vector startVel = SwingPhysics.attachVelocity(pos, anchor, swinger.getVelocity(), cfg);
+        swinger.setVelocity(startVel);
+        GrappleEffects.attach(p, target.getBoundingBox().getCenter().toLocation(p.getWorld()));
+
+        SwingState swing = new SwingState(anchor, SwingPhysics.initialRopeLength(dist, cfg), pos, startVel);
+        GrappleSession session = new GrappleSession(swing, rope, target, targetSwings);
+        active.put(p.getUniqueId(), session);
+        renderRope(p, session);
     }
 
     /**
@@ -120,9 +156,12 @@ public final class HookManager {
             GrappleHud.clear(p);
         }
 
-        Vector v = p.getVelocity();
-        if (v.lengthSquared() > SwingPhysics.RELEASE_HOP_MIN_SPEED_SQ) {
-            p.setVelocity(v.add(new Vector(0.0, SwingPhysics.RELEASE_HOP, 0.0)));
+        LivingEntity swinger = s.swinger(p);
+        if (swinger.isValid()) {
+            Vector v = swinger.getVelocity();
+            if (v.lengthSquared() > SwingPhysics.RELEASE_HOP_MIN_SPEED_SQ) {
+                swinger.setVelocity(v.add(new Vector(0.0, SwingPhysics.RELEASE_HOP, 0.0)));
+            }
         }
         GrappleEffects.release(p);
     }
@@ -147,6 +186,7 @@ public final class HookManager {
                     && p.getGameMode() != GameMode.SPECTATOR
                     && p.getWorld().equals(s.rope.world())
                     && s.rope.isIntact()
+                    && targetStillThere(p, s)
                     && tickPlayer(p, s, cfg);
             if (!keep) {
                 s.rope.remove();
@@ -158,9 +198,20 @@ public final class HookManager {
         }
     }
 
+    /** True for a block anchor; for a creature, whether it is still alive and in the player's world. */
+    private static boolean targetStillThere(Player p, GrappleSession s) {
+        return s.target == null
+                || (s.target.isValid() && !s.target.isDead() && s.target.getWorld().equals(p.getWorld()));
+    }
+
     /** @return false if the session should end. */
     private boolean tickPlayer(Player p, GrappleSession s, GrappleSettings cfg) {
-        Vector pos = p.getBoundingBox().getCenter();
+        LivingEntity swinger = s.swinger(p);
+        if (s.target != null) {
+            // A creature's rope: the fixed end follows whoever is at it.
+            s.swing.anchor.copy((s.targetSwings ? p : s.target).getBoundingBox().getCenter());
+        }
+        Vector pos = swinger.getBoundingBox().getCenter();
 
         // Teleported (or otherwise moved) far beyond any real rope length: break the rope.
         if (SwingPhysics.ropeSnaps(pos, s.swing.anchor, cfg.hook().snapDistance())) {
@@ -176,14 +227,19 @@ public final class HookManager {
 
         // Sneaking is polled every tick (rather than using PlayerToggleSneakEvent) so holding it
         // pays out rope continuously. Geyser forwards Bedrock sneaking as the same Java state.
-        SwingPhysics.Input input = new SwingPhysics.Input(p.isSneaking(), prefs.get(p, Toggle.AUTO_RELEASE));
-        SwingPhysics.Step step = SwingPhysics.step(s.swing, pos, p.getEyeLocation().getDirection(), input, cfg);
+        // Creature ropes reel in faster than block ropes (entity-hook.pull-speed).
+        double pullSpeed = s.target == null ? cfg.physics().pullSpeed() : cfg.entityHook().pullSpeed();
+        SwingPhysics.Input input = new SwingPhysics.Input(p.isSneaking(), prefs.get(p, Toggle.AUTO_RELEASE), pullSpeed);
+        // Only the player steers with the camera; a creature on the rope just swings (a zero look
+        // vector turns steering off).
+        Vector look = s.targetSwings ? new Vector() : p.getEyeLocation().getDirection();
+        SwingPhysics.Step step = SwingPhysics.step(s.swing, pos, look, input, cfg);
         if (step == null) {
             return false; // reached the anchor with auto-release on
         }
 
-        p.setVelocity(step.velocity());
-        p.setFallDistance(0.0f); // no fall damage while attached
+        swinger.setVelocity(step.velocity());
+        swinger.setFallDistance(0.0f); // no fall damage while attached
 
         boolean evenTick = s.swing.ticks % 2 == 0;
         if (evenTick) {
@@ -201,15 +257,23 @@ public final class HookManager {
             GrappleHud.showAttached(p, step, fraction, cfg.hook().maxSpeed(), cfg.hook().maxRange());
         }
 
-        renderRope(p, pos, s.swing, s.rope);
+        renderRope(p, s);
         return true;
     }
 
-    private static void renderRope(Player p, Vector center, SwingState swing, RopeRenderer rope) {
+    /** Draws the rope from the player's hand to the anchor, or from a creature on the rope to the hand. */
+    private static void renderRope(Player p, GrappleSession s) {
+        SwingState swing = s.swing;
         Vector right = RopeCurve.rightOf(p.getEyeLocation().getDirection());
-        Vector start = RopeCurve.handPosition(center, right);
-        Vector control = RopeCurve.controlPoint(start, swing.anchor, swing.velocity, right,
-                swing.ticks, swing.isReelingIn());
-        rope.render(start, control, swing.anchor);
+        Vector hand = RopeCurve.handPosition(p.getBoundingBox().getCenter(), right);
+        if (s.targetSwings) {
+            Vector body = s.target.getBoundingBox().getCenter();
+            Vector control = RopeCurve.controlPoint(body, hand, swing.velocity, right, swing.ticks, swing.isReelingIn());
+            s.rope.render(body, control, hand);
+        } else {
+            Vector control = RopeCurve.controlPoint(hand, swing.anchor, swing.velocity, right,
+                    swing.ticks, swing.isReelingIn());
+            s.rope.render(hand, control, swing.anchor);
+        }
     }
 }

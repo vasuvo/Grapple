@@ -20,6 +20,8 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
   3. 20f3359: reel-in energy, auto-release player setting, fixed-width HUD
   4. f887ab4: this CLAUDE.md
   5. v1.1.0: rope snaps past `snap-distance` (teleport fix)
+  6. v1.1.1: dropping the hook lets go
+  7. v1.2.0: hooking a creature (damage + pull)
 
 ## How the owner works
 
@@ -68,7 +70,7 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
   - `tick()` runs `hooks.tickAll(); energy.tick(hooks::isHooked); heldItemHud.tick();`.
   - onDisable runs cancelAll, releaseAll and `energy.saveAll`.
 - `config/GrappleSettings`: an immutable record tree with `Item`, `Hook`, `Physics`, `Energy`,
-  `Visuals` and `PlayerDefaults`, loaded and validated from config.yml (bad values log warnings).
+  `Visuals`, `PlayerDefaults` and `EntityHook`, loaded and validated from config.yml (bad values log warnings).
 - `command/GrappleCommand`:
   - `/grapple` gives an item (needs `grapple.admin`).
   - `/grapple reload` (needs `grapple.admin`).
@@ -96,6 +98,30 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
   - Each tick it pays for reeling in, builds `SwingPhysics.Input(sneaking, autoReleasePref)`, plays
     effects and sends the HUD.
   - The "out of energy" deny sound is throttled to one every 10 ticks.
+- `hook/EntityHookHandler` (v1.2.0): the hook hitting a creature.
+  - `GrappleListener.onHit` cancels the ProjectileHitEvent for entity hits only, so there is no
+    vanilla arrow damage/knockback. Block hits are left uncancelled on purpose: the anchor is the
+    arrow's position at the hit.
+  - Damage is dealt with `DamageSource(ARROW, causing player, direct = the hook)` after
+    `setNoDamageTicks(0)`. Whether it landed is learned from `EntityDamageByEntityEvent` at MONITOR
+    (`onDamage`, a synchronous "pending target" field). No landed damage = no rope and no long
+    cooldown; that is how PvP-off, WorldGuard regions, creative players and invulnerable mobs are respected.
+  - The long cooldown needs the item that fired: `HookLauncher.firedWith` keeps a clone per player
+    (1.21.4 has no cooldown-by-group-key API).
+  - Ender dragon parts resolve to the dragon; armour stands, frames, boats and the shooter are ignored.
+  - Then `HookManager.attachToEntity(p, target, targetSwings)`: a normal `GrappleSession` with
+    `target` set. Each tick `swing.anchor.copy(...)` moves the anchor to the target's centre, or to
+    the player's when `targetSwings` (a small creature hangs on the rope; the player is its anchor).
+    The physics moves `session.swinger(p)`; a swinging creature gets a zero look vector (no
+    steering). The player still owns the winch: right-click reel (energy), sneak reel-out,
+    auto-release pref, HUD. `SwingPhysics.Input.pullSpeed` is `entity-hook.pull-speed` (0.085) for
+    creature ropes vs `physics.pull-speed` (0.065) for blocks. The release hop goes to the swinger.
+  - The session ends when the target dies, unloads or leaves the world (`targetStillThere`).
+- `physics/EntityHookRules`: pure, unit-tested. `grappler()`: a hooked **player** always makes the
+  grappler swing from them (user: players must never be dragged). Otherwise the player swings if the
+  target is a boss, hitbox volume ≥ `heavy-volume` (2.0) or max health ≥ `heavy-max-health` (100);
+  else the target swings. The health rule exists for MythicMobs bosses on small vanilla bases; note
+  LevelledMobs-boosted mobs can cross it too.
 - `hook/GrappleEffects`: sounds and particles. `outOfEnergy` uses BLOCK_DISPENSER_FAIL.
 - `hook/GrappleHud`, `hook/FixedWidth`, `hook/HeldItemHud`: the action-bar HUD (see below).
 - `physics/SwingPhysics`: pure, unit-tested.
@@ -127,11 +153,12 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
 - `settings/SettingsMenu`: a chat GUI with clickable [ON]/[OFF] buttons and a footer showing the
   typed command (for Bedrock).
 
-Tests (45, all passing at v1.1.0):
+Tests (54, all passing at v1.2.0):
 
 | Test class | Tests |
 |---|---|
 | SwingPhysicsTest | 25 |
+| EntityHookRulesTest | 9 |
 | RopeCurveTest | 4 |
 | EnergyPoolTest | 8 |
 | FixedWidthTest | 6 |
@@ -161,6 +188,12 @@ Keep new logic pure where possible and add tests.
     fire-and-release still gains speed for free. `energy.fire-cost` exists to close it if the user
     wants to.
   - Energy persists in the player PDC.
+- **Hooking creatures** (user, 2026-12-14): the hook's arrow did heavy vanilla damage and knockback
+  and could be spammed. Of the two options (no damage at all, or damage + pull + cooldown) the user
+  chose to try the pull. After local tests the design became: **no automatic pull at all**, just a
+  normal grapple with a moving anchor, where size decides who is the grappler and who is the anchor
+  (players are always the anchor), and the reel-in is somewhat faster than on blocks. An earlier
+  version with a separate auto-pull (EntityPullManager/PullPhysics) was dropped before release.
 - **Auto-release** near the anchor became a per-player toggle (server default true). With it off,
   you can hang at the anchor until you left-click.
 - **Settings UI** is a chat menu, so more toggles can be added by just adding enum constants.
@@ -217,7 +250,8 @@ pad with pixel accuracy.
 
 - `item`:
   - IRON_HOE, unbreakable
-  - lore lines: "Right-click: shoot / reel in", "Sneak: lower yourself", "Left-click: release"
+  - lore lines: "Right-click: shoot / reel in", "Sneak: lower yourself", "Left-click: release",
+    "Hook a creature: rope it" (the last one since v1.2.0; existing items and configs keep their old lore)
 - `hook`:
   - arrow-speed 4.0
   - max-range 56
@@ -242,6 +276,8 @@ pad with pixel accuracy.
   - regen-delay-ticks 20
   - regen-while-attached true
 - `player-defaults`: auto-release true
+- `entity-hook`: enabled true, damage 4, cooldown-ticks 60, pull-speed 0.085,
+  heavy-volume 2.0, heavy-max-health 100
 - `visuals`:
   - rope-material
   - segments 14

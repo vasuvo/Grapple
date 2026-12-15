@@ -3,6 +3,7 @@ package io.terslenk.grapple;
 import io.terslenk.grapple.command.GrappleCommand;
 import io.terslenk.grapple.config.GrappleSettings;
 import io.terslenk.grapple.energy.EnergyManager;
+import io.terslenk.grapple.hook.EntityHookHandler;
 import io.terslenk.grapple.hook.HeldItemHud;
 import io.terslenk.grapple.hook.HookLauncher;
 import io.terslenk.grapple.hook.HookManager;
@@ -26,6 +27,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  *                    RopeRenderer (entities) ◀─────────────────────────┤
  *                    GrappleHud / GrappleEffects ◀─────────────────────┘
  *
+ *  EntityHookHandler: HookLauncher's creature hits (damage, cooldown, then HookManager.attachToEntity)
  *  HeldItemHud: energy bar while holding the hook unattached
  *  GrappleCommand: /grapple, /grapple reload, /grapple settings (SettingsMenu)
  * </pre>
@@ -37,6 +39,7 @@ public final class GrapplePlugin extends JavaPlugin {
     private PlayerSettings playerSettings;
     private EnergyManager energy;
     private HookManager hooks;
+    private EntityHookHandler entityHooks;
     private HookLauncher launcher;
     private HeldItemHud heldItemHud;
 
@@ -49,11 +52,12 @@ public final class GrapplePlugin extends JavaPlugin {
         playerSettings = new PlayerSettings(this, this::settings);
         energy = new EnergyManager(this, this::settings);
         hooks = new HookManager(this::settings, energy, playerSettings);
-        launcher = new HookLauncher(this, this::settings, hooks, energy);
+        entityHooks = new EntityHookHandler(this::settings, hooks);
+        launcher = new HookLauncher(this, this::settings, hooks, entityHooks, energy);
         heldItemHud = new HeldItemHud(this::settings, grappleItem, hooks, energy);
 
         getServer().getPluginManager().registerEvents(
-                new GrappleListener(grappleItem, launcher, hooks, energy, heldItemHud), this);
+                new GrappleListener(grappleItem, launcher, hooks, entityHooks, energy, heldItemHud), this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
 
         PluginCommand cmd = getCommand("grapple");

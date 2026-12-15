@@ -93,8 +93,10 @@ public final class SwingPhysics {
      *
      * @param reelOut     whether the player wants to pay out rope (is sneaking)
      * @param autoRelease whether to release automatically on reaching the anchor
+     * @param pullSpeed   pull toward the anchor per tick while reeling in: {@code physics.pull-speed}
+     *                    for a block, {@code entity-hook.pull-speed} for a creature
      */
-    public record Input(boolean reelOut, boolean autoRelease) {}
+    public record Input(boolean reelOut, boolean autoRelease, double pullSpeed) {}
 
     /** What the winch did this tick. */
     public enum ReelMode {
@@ -196,7 +198,7 @@ public final class SwingPhysics {
             case IN -> {
                 s.reelTicks--;
                 s.ropeLength = Math.max(hook.minRope(), dist - REEL_SLACK);
-                vel.add(dir.clone().multiply(phys.pullSpeed()));
+                vel.add(dir.clone().multiply(input.pullSpeed()));
                 dampSideways(vel, dir, REEL_SIDE_DAMPING);
             }
             case OUT -> {

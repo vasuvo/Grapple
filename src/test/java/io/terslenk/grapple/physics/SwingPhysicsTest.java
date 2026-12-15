@@ -20,12 +20,14 @@ class SwingPhysicsTest {
             new GrappleSettings.Physics(0.45, 0.065, 0.8, 0.055, 0.025, 0.18, 0.975),
             new GrappleSettings.Energy(true, 100.0, 2.5, 0.0, 0.4, 20, true),
             new GrappleSettings.Visuals(Material.STRIPPED_ACACIA_WOOD, 14, 0.07f, true),
-            new GrappleSettings.PlayerDefaults(true));
+            new GrappleSettings.PlayerDefaults(true),
+            new GrappleSettings.EntityHook(true, 4.0, 60, 0.085, 2.0, 100.0));
 
     static final Vector ANCHOR = new Vector(0, 20, 0);
-    static final SwingPhysics.Input IDLE = new SwingPhysics.Input(false, true);
-    static final SwingPhysics.Input SNEAK = new SwingPhysics.Input(true, true);
-    static final SwingPhysics.Input STAY_HOOKED = new SwingPhysics.Input(false, false);
+    static final double PULL = DEFAULTS.physics().pullSpeed();
+    static final SwingPhysics.Input IDLE = new SwingPhysics.Input(false, true, PULL);
+    static final SwingPhysics.Input SNEAK = new SwingPhysics.Input(true, true, PULL);
+    static final SwingPhysics.Input STAY_HOOKED = new SwingPhysics.Input(false, false, PULL);
     /** Looking straight down: aligned enough with nothing to make steering a no-op in most tests. */
     static final Vector LOOK_DOWN = new Vector(0, -1, 0);
 
@@ -193,7 +195,7 @@ class SwingPhysicsTest {
         GrappleSettings.Physics p = DEFAULTS.physics();
         return new GrappleSettings(DEFAULTS.item(), DEFAULTS.hook(), new GrappleSettings.Physics(
                 p.attachBoost(), p.pullSpeed(), speed, p.gravity(), p.steerForce(), p.spring(), p.drag()),
-                DEFAULTS.energy(), DEFAULTS.visuals(), DEFAULTS.playerDefaults());
+                DEFAULTS.energy(), DEFAULTS.visuals(), DEFAULTS.playerDefaults(), DEFAULTS.entityHook());
     }
 
     @Test

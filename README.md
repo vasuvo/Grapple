@@ -16,6 +16,7 @@ output are kept in [`original/`](original/) for reference.
 | Right-click, attached | Reel in |
 | Hold sneak, attached | Reel out (lower yourself) |
 | Left-click, or drop the hook | Cut the rope |
+| Hook hits a creature | Damage it, then a rope to it (see below) |
 
 Reeling in costs **energy**, shown as a green-to-red bar on the action bar while you hold the hook.
 Energy regenerates over time. Swinging and lowering are free.
@@ -26,6 +27,14 @@ Energy regenerates over time. Swinging and lowering are free.
 | `/grapple reload` | `grapple.admin` (op) | Reload `config.yml` |
 | `/grapple settings` | `grapple.settings` (everyone) | Clickable settings menu in chat |
 | `/grapple settings <setting> <on\|off>` | `grapple.settings` | Change a setting directly |
+
+**Hooking a creature** deals `entity-hook.damage` once (no arrow knockback) and puts the hook on a longer
+cooldown (`entity-hook.cooldown-ticks`, 3 seconds). Then it is a normal rope whose end moves with the creature:
+right-click reels in (for energy, a bit faster than on a block: `entity-hook.pull-speed`), sneak lets rope out
+and left-click lets go. Other players, big creatures (iron golems, ravagers, wardens), bosses and creatures with
+at least `heavy-max-health` are the anchor you swing from. Creatures about player-sized or smaller hang on the
+rope instead, with you as their anchor, so reeling in brings them to you. If PvP settings or a protected region
+block the damage, there is no rope and the hook just disappears.
 
 Player settings: `auto-release` is on by default (see `player-defaults` in the config). When it's on,
 the hook lets go once you reach it. When it's off, you stay hooked until you left-click.
@@ -65,6 +74,7 @@ src/main/java/io/terslenk/grapple/
 ├── hook/
 │   ├── HookLauncher            phase 1: hook projectile in flight
 │   ├── HookManager             phase 2: attached sessions, ticked every server tick
+│   ├── EntityHookHandler       the hook hitting a creature: damage, cooldown, then a rope to it
 │   ├── GrappleSession          per-player attached state (physics + rope)
 │   ├── GrappleEffects          every sound & particle
 │   ├── GrappleHud              action-bar readouts and the energy bar
@@ -72,7 +82,8 @@ src/main/java/io/terslenk/grapple/
 │   └── HeldItemHud             shows the energy bar while holding the hook unattached
 ├── physics/
 │   ├── SwingState              per-player physics state (no Bukkit entities -> testable)
-│   └── SwingPhysics            the movement model, pure math, all constants documented
+│   ├── SwingPhysics            the movement model, pure math, all constants documented
+│   └── EntityHookRules         who hangs on the rope when a creature is hooked (pure)
 └── render/
     ├── RopeCurve               rope shape: quadratic Bezier, drag bend, whip (pure math)
     └── RopeRenderer            owns the BlockDisplay segment entities
@@ -86,7 +97,10 @@ src/main/java/io/terslenk/grapple/
 3. On every tick, `HookManager.tickAll` runs `SwingPhysics.step`, which returns the new velocity. The
    manager applies it to the player, redraws the rope along `RopeCurve`, and updates the HUD. Reeling in
    is set by right-clicks (`HookManager.reel`). Reeling out is read from `Player.isSneaking()` on each tick.
-4. The session ends when the player left-clicks, drops the hook, reaches the anchor, dies, quits, changes world,
+4. If the arrow hits a creature instead, `HookLauncher.onHookHit` calls `EntityHookHandler.hook`, which deals
+   the damage and, if it landed, calls `HookManager.attachToEntity`. That session works like steps 2–3, but the
+   anchor is moved to the creature (or, for a small creature hanging on the rope, to the player) every tick.
+5. The session ends when the player left-clicks, drops the hook, reaches the anchor, dies, quits, changes world,
    enters spectator mode, or ends up farther than `snap-distance` from the anchor (teleports). The
    rope entities are then removed.
 

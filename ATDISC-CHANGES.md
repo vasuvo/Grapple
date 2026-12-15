@@ -75,6 +75,14 @@ Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status.
 - **Since:** 1.1.1
 - **Status:** active
 
+## C9: Hooking a creature ropes it
+
+- **What:** The hook no longer does vanilla arrow damage and knockback to creatures. Instead it deals `entity-hook.damage` once, goes on a longer cooldown, and becomes a normal rope with a moving end: the player swings from other players, big creatures and bosses, while small creatures hang on the rope from the player. Reeling in on a creature's rope is a bit faster (`entity-hook.pull-speed`). Settings under `entity-hook:`; a tooltip line was added.
+- **Why:** The hook could be fired again and again for heavy damage and knockback.
+- **Files:** `src/main/java/io/terslenk/grapple/hook/EntityHookHandler.java`, `src/main/java/io/terslenk/grapple/physics/EntityHookRules.java`, `src/main/java/io/terslenk/grapple/physics/SwingPhysics.java`, `src/main/java/io/terslenk/grapple/physics/SwingState.java`, `src/main/java/io/terslenk/grapple/hook/HookManager.java`, `src/main/java/io/terslenk/grapple/hook/GrappleSession.java`, `src/test/java/io/terslenk/grapple/physics/*`, `src/main/java/io/terslenk/grapple/hook/HookLauncher.java`, `src/main/java/io/terslenk/grapple/listener/GrappleListener.java`, `src/main/java/io/terslenk/grapple/GrapplePlugin.java`, `src/main/java/io/terslenk/grapple/config/GrappleSettings.java`, `src/main/resources/config.yml`
+- **Since:** 1.2.0
+- **Status:** active
+
 ## Updates from the author
 
 | Date | Author's version | Our version | Notes |

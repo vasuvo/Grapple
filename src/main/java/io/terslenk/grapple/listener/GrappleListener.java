@@ -1,6 +1,7 @@
 package io.terslenk.grapple.listener;
 
 import io.terslenk.grapple.energy.EnergyManager;
+import io.terslenk.grapple.hook.EntityHookHandler;
 import io.terslenk.grapple.hook.HeldItemHud;
 import io.terslenk.grapple.hook.HookLauncher;
 import io.terslenk.grapple.hook.HookManager;
@@ -10,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
@@ -30,6 +32,7 @@ import org.bukkit.inventory.ItemStack;
  *   <tr><td>Hold sneak, attached</td><td>reel out (polled by {@link HookManager#tickAll})</td></tr>
  *   <tr><td>Left-click</td><td>cut rope</td></tr>
  *   <tr><td>Drop the hook</td><td>cut rope</td></tr>
+ *   <tr><td>Hook hits a creature</td><td>damage, then a rope to it ({@link EntityHookHandler})</td></tr>
  * </table>
  *
  * <p>Every control maps to input that Geyser translates for Bedrock players: use-item (right
@@ -40,14 +43,16 @@ public final class GrappleListener implements Listener {
     private final GrappleItem item;
     private final HookLauncher launcher;
     private final HookManager hooks;
+    private final EntityHookHandler entityHooks;
     private final EnergyManager energy;
     private final HeldItemHud heldItemHud;
 
-    public GrappleListener(GrappleItem item, HookLauncher launcher, HookManager hooks,
+    public GrappleListener(GrappleItem item, HookLauncher launcher, HookManager hooks, EntityHookHandler entityHooks,
                            EnergyManager energy, HeldItemHud heldItemHud) {
         this.item = item;
         this.launcher = launcher;
         this.hooks = hooks;
+        this.entityHooks = entityHooks;
         this.energy = energy;
         this.heldItemHud = heldItemHud;
     }
@@ -82,8 +87,19 @@ public final class GrappleListener implements Listener {
     @EventHandler
     public void onHit(ProjectileHitEvent e) {
         if (launcher.isHookProjectile(e.getEntity())) {
-            launcher.onHookHit((AbstractArrow) e.getEntity(), e.getHitBlock());
+            if (e.getHitEntity() != null) {
+                // No vanilla arrow damage or knockback: the hook deals its own (EntityHookHandler).
+                // Block hits stay uncancelled, so the arrow's position is the exact anchor point.
+                e.setCancelled(true);
+            }
+            launcher.onHookHit((AbstractArrow) e.getEntity(), e.getHitBlock(), e.getHitEntity());
         }
+    }
+
+    /** Lets the entity hook see whether its own damage landed (not cancelled by PvP or region rules). */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDamage(EntityDamageByEntityEvent e) {
+        entityHooks.onDamage(e);
     }
 
     /** Grappling hooks can't be used as crafting ingredients (e.g. tripwire hooks in recipes). */

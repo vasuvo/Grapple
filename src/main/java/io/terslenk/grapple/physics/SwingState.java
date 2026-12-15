@@ -6,11 +6,16 @@ import org.bukkit.util.Vector;
  * Mutable physics state of one attached grappling hook. Contains no Bukkit entities, so it can be
  * constructed and stepped in unit tests.
  *
- * <p>Positions are the player's bounding-box centre; velocities are in blocks/tick.
+ * <p>Positions are the bounding-box centre of whoever hangs on the rope (the player, or a hooked
+ * creature being reeled in); velocities are in blocks/tick.
  */
 public final class SwingState {
 
-    /** Fixed world position the hook is stuck in. */
+    /**
+     * World position the rope pulls toward: where the hook is stuck in a block, or the current
+     * centre of a hooked creature (or of the player, when a creature hangs on the rope), which
+     * {@code HookManager} moves every tick with {@code anchor.copy(...)}.
+     */
     public final Vector anchor;
     /** Current rope length. The rope only pulls when the player is farther than this from the anchor. */
     public double ropeLength;

@@ -21,7 +21,7 @@ import org.bukkit.configuration.ConfigurationSection;
  * </ol>
  */
 public record GrappleSettings(Item item, Hook hook, Physics physics, Energy energy, Visuals visuals,
-                              PlayerDefaults playerDefaults) {
+                              PlayerDefaults playerDefaults, EntityHook entityHook) {
 
     /**
      * Settings for the item given by {@code /grapple}. Only affects newly created items; items
@@ -41,7 +41,8 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Energy ener
     public static final List<String> DEFAULT_LORE = List.of(
             "<gray>Right-click: <white>shoot / reel in",
             "<gray>Sneak: <white>lower yourself",
-            "<gray>Left-click: <white>release");
+            "<gray>Left-click: <white>release",
+            "<gray>Hook a creature: <white>rope it");
 
     /**
      * Launch and rope-length limits.
@@ -88,6 +89,23 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Energy ener
      * @param autoRelease whether the hook lets go on its own when the player reaches the anchor
      */
     public record PlayerDefaults(boolean autoRelease) {}
+
+    /**
+     * Hooking a creature instead of a block. The hook deals damage once, then it is a normal rope
+     * with a moving end: a big creature (or another player) is the anchor the player swings from,
+     * while a small one hangs on the rope with the player as its anchor (see
+     * {@link io.terslenk.grapple.physics.EntityHookRules#grappler}).
+     *
+     * @param enabled        false = the hook passes harmlessly through creatures
+     * @param damage         damage dealt when the hook hits (2 = one heart), before armour
+     * @param cooldownTicks  item cooldown after a hit lands, replacing the normal firing cooldown
+     * @param pullSpeed      like {@code physics.pull-speed}, but on a creature's rope
+     * @param heavyVolume    hitbox volume (width x width x height, in blocks) from which the creature
+     *                       is the anchor; a player is 0.65
+     * @param heavyMaxHealth max health from which the creature is the anchor (0 = ignore health)
+     */
+    public record EntityHook(boolean enabled, double damage, int cooldownTicks, double pullSpeed,
+                             double heavyVolume, double heavyMaxHealth) {}
 
     /** Rope rendering and HUD. */
     public record Visuals(Material ropeMaterial, int segments, float thickness, boolean showHud) {}
@@ -162,7 +180,15 @@ public record GrappleSettings(Item item, Hook hook, Physics physics, Energy ener
                 (float) cfg.getDouble("visuals.thickness", 0.07),
                 cfg.getBoolean("visuals.show-hud", true));
 
-        return new GrappleSettings(item, hook, physics, energy, visuals, playerDefaults);
+        EntityHook entityHook = new EntityHook(
+                cfg.getBoolean("entity-hook.enabled", true),
+                Math.max(0, cfg.getDouble("entity-hook.damage", 4.0)),
+                Math.max(0, cfg.getInt("entity-hook.cooldown-ticks", 60)),
+                Math.max(0, cfg.getDouble("entity-hook.pull-speed", 0.085)),
+                Math.max(0, cfg.getDouble("entity-hook.heavy-volume", 2.0)),
+                Math.max(0, cfg.getDouble("entity-hook.heavy-max-health", 100.0)));
+
+        return new GrappleSettings(item, hook, physics, energy, visuals, playerDefaults, entityHook);
     }
 
     /**
