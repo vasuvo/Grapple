@@ -2,6 +2,7 @@ package io.terslenk.grapple.hook;
 
 import io.terslenk.grapple.config.GrappleSettings;
 import io.terslenk.grapple.energy.EnergyManager;
+import io.terslenk.grapple.item.RangeBonus;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -37,6 +38,9 @@ public final class HookLauncher {
     private final Map<UUID, Arrow> inFlight = new HashMap<>();
     /** The item each in-flight hook was fired from, so a creature hit can put that item on cooldown. */
     private final Map<UUID, ItemStack> firedWith = new HashMap<>();
+    /** ATDisc (C10): the range of each in-flight hook (longer with a range bonus on its item). */
+    private final Map<UUID, Double> firedRange = new HashMap<>();
+    private final NamespacedKey rangeKey;
 
     public HookLauncher(Plugin plugin, Supplier<GrappleSettings> settings, HookManager hooks,
                         EntityHookHandler entityHooks, EnergyManager energy) {
@@ -46,6 +50,7 @@ public final class HookLauncher {
         this.entityHooks = entityHooks;
         this.energy = energy;
         this.arrowKey = new NamespacedKey(plugin, "grapple_arrow");
+        this.rangeKey = new NamespacedKey(plugin, RangeBonus.KEY_NAME);
     }
 
     /**
@@ -78,11 +83,13 @@ public final class HookLauncher {
         arrow.getPersistentDataContainer().set(arrowKey, PersistentDataType.BYTE, (byte) 1);
         inFlight.put(p.getUniqueId(), arrow);
         firedWith.put(p.getUniqueId(), held.clone());
+        double range = RangeBonus.range(cfg.maxRange(), RangeBonus.of(held, rangeKey));
+        firedRange.put(p.getUniqueId(), range);
         GrappleEffects.launch(p);
 
         // Discard the hook once it flies past max range. The task ends itself when the arrow
         // lands or disappears for any other reason.
-        double maxDistSq = cfg.maxRange() * cfg.maxRange();
+        double maxDistSq = range * range;
         UUID id = p.getUniqueId();
         plugin.getServer().getScheduler().runTaskTimer(plugin, task -> {
             if (!isFlying(arrow)) {
@@ -114,10 +121,12 @@ public final class HookLauncher {
         if (arrow.getShooter() instanceof Player p) {
             boolean ours = inFlight.remove(p.getUniqueId(), arrow);
             ItemStack item = ours ? firedWith.remove(p.getUniqueId()) : null;
+            Double fired = ours ? firedRange.remove(p.getUniqueId()) : null;
+            double range = fired != null ? fired : settings.get().hook().maxRange();
             if (hitBlock != null) {
-                hooks.attach(p, arrow.getLocation().toVector());
+                hooks.attach(p, arrow.getLocation().toVector(), range);
             } else if (hitEntity != null && item != null) {
-                entityHooks.hook(p, hitEntity, arrow, item);
+                entityHooks.hook(p, hitEntity, arrow, item, range);
             }
         }
         arrow.remove();
@@ -126,6 +135,7 @@ public final class HookLauncher {
     /** Removes the player's in-flight hook, if any. */
     public void cancel(Player p) {
         firedWith.remove(p.getUniqueId());
+        firedRange.remove(p.getUniqueId());
         Arrow old = inFlight.remove(p.getUniqueId());
         if (old != null && old.isValid()) {
             old.remove();
@@ -137,6 +147,7 @@ public final class HookLauncher {
         inFlight.values().forEach(Entity::remove);
         inFlight.clear();
         firedWith.clear();
+        firedRange.clear();
     }
 
     private static boolean isFlying(Arrow a) {

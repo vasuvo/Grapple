@@ -95,8 +95,15 @@ public final class SwingPhysics {
      * @param autoRelease whether to release automatically on reaching the anchor
      * @param pullSpeed   pull toward the anchor per tick while reeling in: {@code physics.pull-speed}
      *                    for a block, {@code entity-hook.pull-speed} for a creature
+     * @param maxRope     the longest the rope pays out: this hook's range ({@link io.terslenk.grapple.item.RangeBonus});
+     *                    NaN for {@code max-range}
      */
-    public record Input(boolean reelOut, boolean autoRelease, double pullSpeed) {}
+    public record Input(boolean reelOut, boolean autoRelease, double pullSpeed, double maxRope) {
+        /** With the configured {@code max-range} as the longest rope. */
+        public Input(boolean reelOut, boolean autoRelease, double pullSpeed) {
+            this(reelOut, autoRelease, pullSpeed, Double.NaN);
+        }
+    }
 
     /** What the winch did this tick. */
     public enum ReelMode {
@@ -203,7 +210,8 @@ public final class SwingPhysics {
             }
             case OUT -> {
                 // Pay out rope; gravity and the rope tension then lower the player smoothly.
-                double limit = Math.min(hook.maxRange(), dist + REEL_OUT_MAX_SLACK);
+                double maxRope = Double.isNaN(input.maxRope()) ? hook.maxRange() : input.maxRope(); // ATDisc (C10)
+                double limit = Math.min(maxRope, dist + REEL_OUT_MAX_SLACK);
                 if (s.ropeLength < limit) {
                     s.ropeLength = Math.min(limit, s.ropeLength + phys.reelOutSpeed());
                 }

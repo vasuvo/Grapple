@@ -22,11 +22,14 @@ final class GrappleSession {
      * being reeled in); false if the player hangs on the rope.
      */
     final boolean targetSwings;
+    /** This hook's range (ATDisc C10: {@code max-range}, longer with a range bonus on the item). */
+    final double maxRange;
     /** {@link SwingState#ticks} when the "out of energy" sound last played, to throttle it. */
     int lastDeniedTick = Integer.MIN_VALUE / 2;
 
-    GrappleSession(SwingState swing, RopeRenderer rope, LivingEntity target, boolean targetSwings) {
+    GrappleSession(SwingState swing, RopeRenderer rope, LivingEntity target, boolean targetSwings, double maxRange) {
         this.swing = swing;
+        this.maxRange = maxRange;
         this.rope = rope;
         this.target = target;
         this.targetSwings = targetSwings;

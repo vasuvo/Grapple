@@ -83,6 +83,18 @@ Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status.
 - **Since:** 1.2.0
 - **Status:** active
 
+## C10: A longer rope for an upgraded hook
+
+- **What:** A hook item carrying the number `grapple:range_bonus` (another plugin writes it: our ValhallaMMO's Snatcher
+  Line, a smithing upgrade with a Snatcher Squid, 0.5) has that much more range: the hook flies further before it is
+  discarded, attaches further away, pays out rope up to its own range, the rope's culling box grows with it, and its
+  snap distance grows by the extra range. At most +100 % (`RangeBonus.MAX`). Hooks without it work as before.
+- **Why:** User, 2026-12-21: the Snatcher Squid's agreed fishing use.
+- **Files:** `src/main/java/io/terslenk/grapple/item/RangeBonus.java`, `src/main/java/io/terslenk/grapple/hook/HookLauncher.java`, `src/main/java/io/terslenk/grapple/hook/HookManager.java`, `src/main/java/io/terslenk/grapple/hook/EntityHookHandler.java`, `src/main/java/io/terslenk/grapple/hook/GrappleSession.java`, `src/main/java/io/terslenk/grapple/physics/SwingPhysics.java`, `src/main/java/io/terslenk/grapple/render/RopeRenderer.java`, `src/test/java/io/terslenk/grapple/item/RangeBonusTest.java`, `src/test/java/io/terslenk/grapple/physics/SwingPhysicsTest.java`, `README.md`, `build.gradle.kts`
+- **Since:** 1.3.0-fishing.1 (branch `fishing`)
+- **Status:** active (branch `fishing`, not released)
+- **When updating:** Keep the key name `range_bonus` (ValhallaMMO's fishing content writes `grapple:range_bonus`).
+
 ## Updates from the author
 
 | Date | Author's version | Our version | Notes |

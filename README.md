@@ -36,6 +36,10 @@ at least `heavy-max-health` are the anchor you swing from. Creatures about playe
 rope instead, with you as their anchor, so reeling in brings them to you. If PvP settings or a protected region
 block the damage, there is no rope and the hook just disappears.
 
+**A longer rope (1.3.0):** a hook item with the number `grapple:range_bonus` in its data (0.5 = +50 %, at most
++100 %) flies, attaches and pays out rope that much further; its snap distance grows by the same amount. On ATDisc,
+ValhallaMMO's Snatcher Line upgrade (smithing: lead + hook + Snatcher Squid) writes 0.5, so 56 → 84 blocks.
+
 Player settings: `auto-release` is on by default (see `player-defaults` in the config). When it's on,
 the hook lets go once you reach it. When it's off, you stay hooked until you left-click.
 

@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "io.terslenk"
-version = "1.2.0"
+version = "1.3.0-fishing.1"
 
 // Oldest Minecraft version we compile against. Compiling against the oldest supported API keeps
 // us from accidentally calling methods that don't exist on older servers.

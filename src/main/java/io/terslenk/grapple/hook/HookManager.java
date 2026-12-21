@@ -2,6 +2,7 @@ package io.terslenk.grapple.hook;
 
 import io.terslenk.grapple.config.GrappleSettings;
 import io.terslenk.grapple.energy.EnergyManager;
+import io.terslenk.grapple.item.RangeBonus;
 import io.terslenk.grapple.physics.SwingPhysics;
 import io.terslenk.grapple.physics.SwingState;
 import io.terslenk.grapple.render.RopeCurve;
@@ -91,24 +92,29 @@ public final class HookManager {
      * the anchor is out of range or too close.
      */
     public void attach(Player p, Vector anchor) {
+        attach(p, anchor, settings.get().hook().maxRange());
+    }
+
+    /** As {@link #attach(Player, Vector)}, for a hook with this range (ATDisc C10: longer with a range bonus). */
+    public void attach(Player p, Vector anchor, double maxRange) {
         release(p);
         GrappleSettings cfg = settings.get();
 
         Vector pos = p.getBoundingBox().getCenter();
         double dist = pos.distance(anchor);
         // Written as !(in range) so that a NaN distance is also rejected.
-        if (!(dist <= cfg.hook().maxRange() && dist >= SwingPhysics.MIN_ATTACH_DISTANCE)) {
+        if (!(dist <= maxRange && dist >= SwingPhysics.MIN_ATTACH_DISTANCE)) {
             return;
         }
 
-        RopeRenderer rope = RopeRenderer.spawn(p.getLocation(), cfg);
+        RopeRenderer rope = RopeRenderer.spawn(p.getLocation(), cfg, maxRange);
 
         Vector startVel = SwingPhysics.attachVelocity(pos, anchor, p.getVelocity(), cfg);
         p.setVelocity(startVel);
         GrappleEffects.attach(p, anchor.toLocation(p.getWorld()));
 
         SwingState swing = new SwingState(anchor, SwingPhysics.initialRopeLength(dist, cfg), pos, startVel);
-        GrappleSession session = new GrappleSession(swing, rope, null, false);
+        GrappleSession session = new GrappleSession(swing, rope, null, false, maxRange);
         active.put(p.getUniqueId(), session);
         renderRope(p, session);
     }
@@ -119,6 +125,11 @@ public final class HookManager {
      * the creature. Does nothing if they are out of range or too close.
      */
     public void attachToEntity(Player p, LivingEntity target, boolean targetSwings) {
+        attachToEntity(p, target, targetSwings, settings.get().hook().maxRange());
+    }
+
+    /** As {@link #attachToEntity(Player, LivingEntity, boolean)}, for a hook with this range (ATDisc C10). */
+    public void attachToEntity(Player p, LivingEntity target, boolean targetSwings, double maxRange) {
         release(p);
         GrappleSettings cfg = settings.get();
 
@@ -126,18 +137,18 @@ public final class HookManager {
         Vector pos = swinger.getBoundingBox().getCenter();
         Vector anchor = (targetSwings ? p : target).getBoundingBox().getCenter();
         double dist = pos.distance(anchor);
-        if (!(dist <= cfg.hook().maxRange() && dist >= SwingPhysics.MIN_ATTACH_DISTANCE)) {
+        if (!(dist <= maxRange && dist >= SwingPhysics.MIN_ATTACH_DISTANCE)) {
             return;
         }
 
-        RopeRenderer rope = RopeRenderer.spawn(p.getLocation(), cfg);
+        RopeRenderer rope = RopeRenderer.spawn(p.getLocation(), cfg, maxRange);
 
         Vector startVel = SwingPhysics.attachVelocity(pos, anchor, swinger.getVelocity(), cfg);
         swinger.setVelocity(startVel);
         GrappleEffects.attach(p, target.getBoundingBox().getCenter().toLocation(p.getWorld()));
 
         SwingState swing = new SwingState(anchor, SwingPhysics.initialRopeLength(dist, cfg), pos, startVel);
-        GrappleSession session = new GrappleSession(swing, rope, target, targetSwings);
+        GrappleSession session = new GrappleSession(swing, rope, target, targetSwings, maxRange);
         active.put(p.getUniqueId(), session);
         renderRope(p, session);
     }
@@ -214,7 +225,8 @@ public final class HookManager {
         Vector pos = swinger.getBoundingBox().getCenter();
 
         // Teleported (or otherwise moved) far beyond any real rope length: break the rope.
-        if (SwingPhysics.ropeSnaps(pos, s.swing.anchor, cfg.hook().snapDistance())) {
+        double snap = RangeBonus.snapDistance(cfg.hook().snapDistance(), cfg.hook().maxRange(), s.maxRange); // ATDisc (C10)
+        if (SwingPhysics.ropeSnaps(pos, s.swing.anchor, snap)) {
             GrappleEffects.release(p);
             return false;
         }
@@ -229,7 +241,7 @@ public final class HookManager {
         // pays out rope continuously. Geyser forwards Bedrock sneaking as the same Java state.
         // Creature ropes reel in faster than block ropes (entity-hook.pull-speed).
         double pullSpeed = s.target == null ? cfg.physics().pullSpeed() : cfg.entityHook().pullSpeed();
-        SwingPhysics.Input input = new SwingPhysics.Input(p.isSneaking(), prefs.get(p, Toggle.AUTO_RELEASE), pullSpeed);
+        SwingPhysics.Input input = new SwingPhysics.Input(p.isSneaking(), prefs.get(p, Toggle.AUTO_RELEASE), pullSpeed, s.maxRange);
         // Only the player steers with the camera; a creature on the rope just swings (a zero look
         // vector turns steering off).
         Vector look = s.targetSwings ? new Vector() : p.getEyeLocation().getDirection();
@@ -254,7 +266,7 @@ public final class HookManager {
         }
         if (cfg.visuals().showHud()) {
             double fraction = energy.enabled() ? energy.fraction(p) : Double.NaN;
-            GrappleHud.showAttached(p, step, fraction, cfg.hook().maxSpeed(), cfg.hook().maxRange());
+            GrappleHud.showAttached(p, step, fraction, cfg.hook().maxSpeed(), s.maxRange);
         }
 
         renderRope(p, s);

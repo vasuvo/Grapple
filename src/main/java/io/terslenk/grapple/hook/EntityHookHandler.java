@@ -49,6 +49,11 @@ public final class EntityHookHandler {
      * @param item the grappling hook item that fired it; its cooldown group gets the cooldown
      */
     public void hook(Player p, Entity hit, Projectile hook, ItemStack item) {
+        hook(p, hit, hook, item, settings.get().hook().maxRange());
+    }
+
+    /** As {@link #hook(Player, Entity, Projectile, ItemStack)}, for a hook with this range (ATDisc C10). */
+    public void hook(Player p, Entity hit, Projectile hook, ItemStack item, double maxRange) {
         GrappleSettings cfg = settings.get();
         if (!cfg.entityHook().enabled()) {
             return;
@@ -71,7 +76,7 @@ public final class EntityHookHandler {
 
         Grappler grappler = EntityHookRules.grappler(target.getWidth(), target.getHeight(), maxHealth(target),
                 target instanceof Boss, target instanceof Player, cfg.entityHook());
-        hooks.attachToEntity(p, target, grappler == Grappler.TARGET);
+        hooks.attachToEntity(p, target, grappler == Grappler.TARGET, maxRange);
     }
 
     /**

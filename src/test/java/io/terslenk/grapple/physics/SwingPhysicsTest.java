@@ -283,6 +283,25 @@ class SwingPhysicsTest {
     }
 
     @Test
+    void reelOutGoesFurtherWithALongerHook() {
+        // ATDisc (C10): a hook with a range bonus pays out rope past max-range, up to its own range
+        double max = DEFAULTS.hook().maxRange();
+        double range = max * 1.5;
+        Vector pos = ANCHOR.clone().subtract(new Vector(0, max + 10, 0));
+        SwingState s = stationary(pos, max);
+        SwingPhysics.Input longSneak = new SwingPhysics.Input(true, true, PULL, range);
+        for (int i = 0; i < 400; i++) {
+            s.velocity = new Vector();
+            SwingPhysics.step(s, pos, LOOK_DOWN, longSneak, DEFAULTS);
+        }
+        assertEquals(max + 10 + SwingPhysics.REEL_OUT_MAX_SLACK, s.ropeLength, 1e-9);
+        Vector far = ANCHOR.clone().subtract(new Vector(0, range, 0));
+        SwingState t = stationary(far, range - 0.05);
+        SwingPhysics.step(t, far, LOOK_DOWN, longSneak, DEFAULTS);
+        assertEquals(range, t.ropeLength, 1e-9);
+    }
+
+    @Test
     void reelInTakesPriorityOverReelOut() {
         Vector pos = new Vector(0, 10, 0);
         SwingState s = stationary(pos, 10);

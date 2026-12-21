@@ -44,11 +44,16 @@ public final class RopeRenderer {
 
     /** Spawns the rope's display entities at {@code at}. Call {@link #render} immediately after. */
     public static RopeRenderer spawn(Location at, GrappleSettings settings) {
+        return spawn(at, settings, settings.hook().maxRange());
+    }
+
+    /** As {@link #spawn(Location, GrappleSettings)}, for a hook with this range (ATDisc C10: longer with a range bonus). */
+    public static RopeRenderer spawn(Location at, GrappleSettings settings, double maxRange) {
         GrappleSettings.Visuals visuals = settings.visuals();
         BlockData block = visuals.ropeMaterial().createBlockData();
         // The rope can extend far from the entity's own position, so enlarge the culling box to
         // cover the longest possible rope; otherwise clients hide it when its origin is off-screen.
-        float cullSize = (float) settings.hook().maxRange() * 2.0f;
+        float cullSize = (float) maxRange * 2.0f;
 
         List<BlockDisplay> list = new ArrayList<>(visuals.segments());
         for (int i = 0; i < visuals.segments(); i++) {
