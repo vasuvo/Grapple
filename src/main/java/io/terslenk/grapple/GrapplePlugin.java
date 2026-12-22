@@ -7,6 +7,7 @@ import io.terslenk.grapple.hook.EntityHookHandler;
 import io.terslenk.grapple.hook.HeldItemHud;
 import io.terslenk.grapple.hook.HookLauncher;
 import io.terslenk.grapple.hook.HookManager;
+import io.terslenk.grapple.hook.SerratedEffects;
 import io.terslenk.grapple.item.GrappleItem;
 import io.terslenk.grapple.listener.GrappleListener;
 import io.terslenk.grapple.settings.PlayerSettings;
@@ -28,6 +29,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  *                    GrappleHud / GrappleEffects ◀─────────────────────┘
  *
  *  EntityHookHandler: HookLauncher's creature hits (damage, cooldown, then HookManager.attachToEntity)
+ *  SerratedEffects: a serrated hook's bleed and extra damage on the creature it grabbed (ATDisc C11)
  *  HeldItemHud: energy bar while holding the hook unattached
  *  GrappleCommand: /grapple, /grapple reload, /grapple settings (SettingsMenu)
  * </pre>
@@ -40,6 +42,7 @@ public final class GrapplePlugin extends JavaPlugin {
     private EnergyManager energy;
     private HookManager hooks;
     private EntityHookHandler entityHooks;
+    private SerratedEffects serrated;
     private HookLauncher launcher;
     private HeldItemHud heldItemHud;
 
@@ -52,12 +55,14 @@ public final class GrapplePlugin extends JavaPlugin {
         playerSettings = new PlayerSettings(this, this::settings);
         energy = new EnergyManager(this, this::settings);
         hooks = new HookManager(this::settings, energy, playerSettings);
-        entityHooks = new EntityHookHandler(this::settings, hooks);
+        serrated = new SerratedEffects(this); // ATDisc (C11)
+        entityHooks = new EntityHookHandler(this::settings, hooks, serrated, this);
         launcher = new HookLauncher(this, this::settings, hooks, entityHooks, energy);
         heldItemHud = new HeldItemHud(this::settings, grappleItem, hooks, energy);
 
         getServer().getPluginManager().registerEvents(
                 new GrappleListener(grappleItem, launcher, hooks, entityHooks, energy, heldItemHud), this);
+        getServer().getPluginManager().registerEvents(serrated, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 1L, 1L);
 
         PluginCommand cmd = getCommand("grapple");
@@ -86,6 +91,9 @@ public final class GrapplePlugin extends JavaPlugin {
         }
         if (energy != null) {
             energy.saveAll();
+        }
+        if (serrated != null) {
+            serrated.clear();
         }
     }
 

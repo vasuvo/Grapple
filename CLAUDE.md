@@ -117,6 +117,9 @@ history, the decisions behind them, measured facts, gotchas and how the owner li
     auto-release pref, HUD. `SwingPhysics.Input.pullSpeed` is `entity-hook.pull-speed` (0.085) for
     creature ropes vs `physics.pull-speed` (0.065) for blocks. The release hop goes to the swinger.
   - The session ends when the target dies, unloads or leaves the world (`targetStillThere`).
+- ATDisc (C10, C11, branch `fishing`): `item/RangeBonus` (the Snatcher Line's `grapple:range_bonus`) and `item/SerratedHook`
+  + `hook/SerratedEffects` (the Serrated Hook's `grapple:serrated_*`: bleed, through ValhallaMMO's `Bleeder` by reflection
+  when it runs, and more damage taken, at most once per cooldown). Both numbers come from ValhallaMMO's smithing upgrades.
 - `physics/EntityHookRules`: pure, unit-tested. `grappler()`: a hooked **player** always makes the
   grappler swing from them (user: players must never be dragged). Otherwise the player swings if the
   target is a boss, hitbox volume ≥ `heavy-volume` (2.0) or max health ≥ `heavy-max-health` (100);

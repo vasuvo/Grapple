@@ -40,6 +40,13 @@ block the damage, there is no rope and the hook just disappears.
 +100 %) flies, attaches and pays out rope that much further; its snap distance grows by the same amount. On ATDisc,
 ValhallaMMO's Snatcher Line upgrade (smithing: lead + hook + Snatcher Squid) writes 0.5, so 56 → 84 blocks.
 
+**A serrated hook (1.3.0-fishing.2):** a hook item with `grapple:serrated_seconds` (and `serrated_bleed_damage`,
+`serrated_vulnerability`, `serrated_cooldown`, all doubles) makes a creature it grabs bleed and take more damage from
+every attacker for that many seconds, at most once per `serrated_cooldown` seconds per player. Only when the hook's own
+damage landed, so PvP, regions and parties are respected as for the hook. The bleed is ValhallaMMO's when that plugin runs
+(a soft dependency, found by reflection), otherwise a plain hit every 2s. On ATDisc, ValhallaMMO's Serrated Hook upgrade
+(smithing: flint + hook + Shark Tooth; it excludes the Snatcher Line) writes 5s, 1 damage, +15 %, 10s.
+
 Player settings: `auto-release` is on by default (see `player-defaults` in the config). When it's on,
 the hook lets go once you reach it. When it's off, you stay hooked until you left-click.
 

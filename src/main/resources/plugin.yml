@@ -3,6 +3,8 @@ version: "${version}"
 main: io.terslenk.grapple.GrapplePlugin
 api-version: "1.21.4"
 author: Terslenk
+# ATDisc (C11): ValhallaMMO's bleed for the serrated hook when it is there (and its damage listeners run first)
+softdepend: [ValhallaMMO]
 description: Physics-based grappling hook with curved BlockDisplay ropes and pendulum swinging.
 
 commands:

@@ -1,6 +1,7 @@
 package io.terslenk.grapple.hook;
 
 import io.terslenk.grapple.config.GrappleSettings;
+import io.terslenk.grapple.item.SerratedHook;
 import io.terslenk.grapple.physics.EntityHookRules;
 import io.terslenk.grapple.physics.EntityHookRules.Grappler;
 import java.util.function.Supplier;
@@ -17,6 +18,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
 
 /**
  * Handles the hook hitting a creature. It deals {@code entity-hook.damage} once and puts the hook
@@ -32,13 +34,23 @@ public final class EntityHookHandler {
 
     private final Supplier<GrappleSettings> settings;
     private final HookManager hooks;
+    /** ATDisc (C11): the serrated hook's bleed and extra damage; null without. */
+    private final SerratedEffects serrated;
+    private final Plugin plugin;
     /** The creature being damaged right now by {@link #hook}, so {@link #onDamage} can see whether it landed. */
     private LivingEntity damaging;
     private boolean damageLanded;
 
     public EntityHookHandler(Supplier<GrappleSettings> settings, HookManager hooks) {
+        this(settings, hooks, null, null);
+    }
+
+    /** With a serrated hook's effects (ATDisc C11): {@code plugin} gives the item's data keys their namespace. */
+    public EntityHookHandler(Supplier<GrappleSettings> settings, HookManager hooks, SerratedEffects serrated, Plugin plugin) {
         this.settings = settings;
         this.hooks = hooks;
+        this.serrated = serrated;
+        this.plugin = plugin;
     }
 
     /**
@@ -72,6 +84,9 @@ public final class EntityHookHandler {
         }
         if (target.isDead()) {
             return; // the hit killed it
+        }
+        if (serrated != null && plugin != null) {
+            serrated.grabbed(p, target, SerratedHook.of(item, plugin)); // ATDisc (C11): it bleeds and takes more damage
         }
 
         Grappler grappler = EntityHookRules.grappler(target.getWidth(), target.getHeight(), maxHealth(target),

@@ -95,6 +95,20 @@ Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status.
 - **Status:** active (branch `fishing`, not released)
 - **When updating:** Keep the key name `range_bonus` (ValhallaMMO's fishing content writes `grapple:range_bonus`).
 
+## C11: A serrated hook bleeds what it grabs
+
+- **What:** A hook item carrying `grapple:serrated_seconds` (with `serrated_bleed_damage`, `serrated_vulnerability` and
+  `serrated_cooldown`; another plugin writes them: our ValhallaMMO's Serrated Hook, a smithing upgrade with a Shark Tooth: 5s,
+  1, 0.15, 10s) makes a creature it grabs bleed and take that much more damage from every attacker (damage events at HIGH) for that
+  long, at most once per cooldown per player. Only after the hook's damage landed, so PvP, regions and parties without friendly
+  fire are respected. The bleed is ValhallaMMO's `Bleeder` when it runs (reflection; `softdepend: [ValhallaMMO]`), otherwise a hit of
+  the bleed damage every 2s. Limits in `SerratedHook` (at most 20s, 4 damage, +50 %; cooldown at least 1s).
+- **Why:** User, 2026-12-22: the hook's alternative upgrade to the Snatcher Line should buff the grab.
+- **Files:** `src/main/java/io/terslenk/grapple/item/SerratedHook.java`, `src/main/java/io/terslenk/grapple/hook/SerratedEffects.java`, `src/main/java/io/terslenk/grapple/hook/EntityHookHandler.java`, `src/main/java/io/terslenk/grapple/GrapplePlugin.java`, `src/main/resources/plugin.yml`, `src/test/java/io/terslenk/grapple/item/SerratedHookTest.java`, `README.md`, `build.gradle.kts`, `CLAUDE.md`
+- **Since:** 1.3.0-fishing.2 (branch `fishing`)
+- **Status:** active (branch `fishing`, not released)
+- **When updating:** Keep the key names (ValhallaMMO's fishing content writes them, gear `serrated_hook`).
+
 ## Updates from the author
 
 | Date | Author's version | Our version | Notes |
