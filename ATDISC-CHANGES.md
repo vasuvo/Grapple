@@ -91,8 +91,8 @@ Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status.
   snap distance grows by the extra range. At most +100 % (`RangeBonus.MAX`). Hooks without it work as before.
 - **Why:** User, 2026-12-21: the Snatcher Squid's agreed fishing use.
 - **Files:** `src/main/java/io/terslenk/grapple/item/RangeBonus.java`, `src/main/java/io/terslenk/grapple/hook/HookLauncher.java`, `src/main/java/io/terslenk/grapple/hook/HookManager.java`, `src/main/java/io/terslenk/grapple/hook/EntityHookHandler.java`, `src/main/java/io/terslenk/grapple/hook/GrappleSession.java`, `src/main/java/io/terslenk/grapple/physics/SwingPhysics.java`, `src/main/java/io/terslenk/grapple/render/RopeRenderer.java`, `src/test/java/io/terslenk/grapple/item/RangeBonusTest.java`, `src/test/java/io/terslenk/grapple/physics/SwingPhysicsTest.java`, `README.md`, `build.gradle.kts`
-- **Since:** 1.3.0-fishing.1 (branch `fishing`)
-- **Status:** active (branch `fishing`, not released)
+- **Since:** 1.3.0 (built as 1.3.0-fishing.1)
+- **Status:** active (live since 1.3.0)
 - **When updating:** Keep the key name `range_bonus` (ValhallaMMO's fishing content writes `grapple:range_bonus`).
 
 ## C11: A serrated hook bleeds what it grabs
@@ -105,8 +105,8 @@ Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status.
   the bleed damage every 2s. Limits in `SerratedHook` (at most 20s, 4 damage, +50 %; cooldown at least 1s).
 - **Why:** User, 2026-12-22: the hook's alternative upgrade to the Snatcher Line should buff the grab.
 - **Files:** `src/main/java/io/terslenk/grapple/item/SerratedHook.java`, `src/main/java/io/terslenk/grapple/hook/SerratedEffects.java`, `src/main/java/io/terslenk/grapple/hook/EntityHookHandler.java`, `src/main/java/io/terslenk/grapple/GrapplePlugin.java`, `src/main/resources/plugin.yml`, `src/test/java/io/terslenk/grapple/item/SerratedHookTest.java`, `README.md`, `build.gradle.kts`, `CLAUDE.md`
-- **Since:** 1.3.0-fishing.2 (branch `fishing`)
-- **Status:** active (branch `fishing`, not released)
+- **Since:** 1.3.0 (built as 1.3.0-fishing.2)
+- **Status:** active (live since 1.3.0)
 - **When updating:** Keep the key names (ValhallaMMO's fishing content writes them, gear `serrated_hook`).
 
 ## Updates from the author
