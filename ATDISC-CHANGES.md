@@ -109,6 +109,17 @@ Each entry needs What, Why, Files (in backticks, `*` allowed), Since and Status.
 - **Status:** active (live since 1.3.0)
 - **When updating:** Keep the key names (ValhallaMMO's fishing content writes them, gear `serrated_hook`).
 
+## C12: No grappling where assisted movement is denied
+
+- **What:** While a player has the metadata `assisted-movement-denied`, their hook doesn't fire ("You can't grapple here."), a hook in
+  flight doesn't attach and a rope they are on is cut. MovementGuard sets it in WorldGuard regions with `assisted-movement: deny`.
+- **Why:** User, 2027-01-01: a region flag against assisted movement. MovementGuard alone can hold back the pull, but the rope would stay
+  and keep protecting from fall damage.
+- **Files:** `src/main/java/io/terslenk/grapple/hook/HookManager.java`, `src/main/java/io/terslenk/grapple/hook/HookLauncher.java`, `README.md`, `build.gradle.kts`
+- **Since:** 1.4.0
+- **Status:** active
+- **When updating:** Keep the metadata name the same as in MovementGuard's `Guard.METADATA`.
+
 ## Updates from the author
 
 | Date | Author's version | Our version | Notes |

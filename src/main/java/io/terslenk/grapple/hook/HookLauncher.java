@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
@@ -61,6 +63,11 @@ public final class HookLauncher {
      */
     public void fire(Player p, ItemStack held) {
         if (p.hasCooldown(held) || isFlying(inFlight.get(p.getUniqueId()))) {
+            return;
+        }
+        if (HookManager.isForbidden(p)) { // ATDisc (C12)
+            GrappleEffects.outOfEnergy(p); // the same "fail" click
+            p.sendActionBar(Component.text("You can't grapple here.", NamedTextColor.GRAY));
             return;
         }
         if (!energy.payForFire(p)) {
@@ -118,7 +125,7 @@ public final class HookLauncher {
      * @param hitEntity the entity that was hit, or null if a block was hit
      */
     public void onHookHit(AbstractArrow arrow, Block hitBlock, Entity hitEntity) {
-        if (arrow.getShooter() instanceof Player p) {
+        if (arrow.getShooter() instanceof Player p && !HookManager.isForbidden(p)) { // ATDisc (C12)
             boolean ours = inFlight.remove(p.getUniqueId(), arrow);
             ItemStack item = ours ? firedWith.remove(p.getUniqueId()) : null;
             Double fired = ours ? firedRange.remove(p.getUniqueId()) : null;

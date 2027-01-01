@@ -47,6 +47,10 @@ damage landed, so PvP, regions and parties are respected as for the hook. The bl
 (a soft dependency, found by reflection), otherwise a plain hit every 2s. On ATDisc, ValhallaMMO's Serrated Hook upgrade
 (smithing: flint + hook + Shark Tooth; it excludes the Snatcher Line) writes 5s, 1 damage, +15 %, 10s.
 
+**Where grappling is forbidden (1.4.0):** while another plugin has put the metadata `assisted-movement-denied` on a player,
+their hook doesn't fire and a rope they are on is cut. On ATDisc that is MovementGuard's WorldGuard flag
+(`/rg flag <region> assisted-movement deny`). Without such a plugin nothing changes.
+
 Player settings: `auto-release` is on by default (see `player-defaults` in the config). When it's on,
 the hook lets go once you reach it. When it's off, you stay hooked until you left-click.
 

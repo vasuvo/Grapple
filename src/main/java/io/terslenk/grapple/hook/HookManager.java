@@ -38,8 +38,8 @@ import org.bukkit.util.Vector;
  * </pre>
  * A session also ends by itself when the player reaches the anchor (unless they turned
  * auto-release off), goes offline, dies, switches to spectator, changes world, ends up farther
- * than {@code snap-distance} from the anchor (e.g. teleported), or the rope entities are removed
- * externally.
+ * than {@code snap-distance} from the anchor (e.g. teleported), enters a region that forbids assisted
+ * movement, or the rope entities are removed externally.
  *
  * <p>All methods must be called on the main server thread.
  */
@@ -47,6 +47,9 @@ public final class HookManager {
 
     /** Minimum ticks between "out of energy" sounds, so holding right-click doesn't spam them. */
     private static final int DENY_SOUND_INTERVAL = 10;
+
+    /** ATDisc (C12): another plugin puts this on a player who may not grapple right now (MovementGuard's region flag). */
+    private static final String DENIED_METADATA = "assisted-movement-denied";
 
     private final Supplier<GrappleSettings> settings;
     private final EnergyManager energy;
@@ -57,6 +60,11 @@ public final class HookManager {
         this.settings = settings;
         this.energy = energy;
         this.prefs = prefs;
+    }
+
+    /** ATDisc (C12): whether the player is somewhere that forbids assisted movement. */
+    public static boolean isForbidden(Player p) {
+        return p.hasMetadata(DENIED_METADATA);
     }
 
     public boolean isHooked(Player p) {
@@ -195,6 +203,7 @@ public final class HookManager {
                     && p.isOnline()
                     && !p.isDead()
                     && p.getGameMode() != GameMode.SPECTATOR
+                    && !isForbidden(p) // ATDisc (C12)
                     && p.getWorld().equals(s.rope.world())
                     && s.rope.isIntact()
                     && targetStillThere(p, s)
